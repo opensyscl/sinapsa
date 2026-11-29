@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CONTACT_EMAIL, LegalPage } from "@/components/landing/LegalPage";
+import { COMPANY, CONTACT_EMAIL, LegalPage } from "@/components/landing/LegalPage";
 
 export const metadata: Metadata = { title: "Condiciones del servicio — Sinapsa" };
 
@@ -8,7 +8,8 @@ export default function TermsPage() {
     <LegalPage title="Condiciones del servicio">
       <section>
         <p>
-          Estas condiciones regulan el uso de Sinapsa (sinapsahq.com), su panel y su API. Al crear una cuenta o usar el
+          Estas condiciones regulan el uso de Sinapsa (sinapsahq.com), su panel y su API, servicio prestado por{" "}
+          {COMPANY.name} (RUT {COMPANY.rut}), con domicilio en {COMPANY.address}. Al crear una cuenta o usar el
           servicio aceptas estas condiciones.
         </p>
       </section>

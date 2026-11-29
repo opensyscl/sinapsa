@@ -2,7 +2,14 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
 export const CONTACT_EMAIL = "opensyscl@gmail.com";
-export const LEGAL_UPDATED = "1 de noviembre de 2026";
+export const LEGAL_UPDATED = "29 de noviembre de 2026";
+
+/** Empresa dueña de Sinapsa — debe coincidir con la verificada en Meta Business. */
+export const COMPANY = {
+  name: "OPENSYS LATAM GROUP, SpA",
+  rut: "78.307.111-8",
+  address: "Antonio Bellet 193, Of. 1210, Providencia, Santiago, Chile",
+};
 
 /** Contenedor común de las páginas legales (privacidad, términos, borrado de datos). */
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
@@ -29,7 +36,8 @@ export function LegalPage({ title, children }: { title: string; children: React.
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto max-w-3xl px-6 py-6 text-xs text-muted-foreground">
-          © {new Date().getFullYear()} Sinapsa · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          © {new Date().getFullYear()} Sinapsa, un producto de {COMPANY.name} (RUT {COMPANY.rut}) · {COMPANY.address} ·{" "}
+          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
         </div>
       </footer>
     </div>

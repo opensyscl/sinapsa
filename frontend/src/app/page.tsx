@@ -622,7 +622,7 @@ export default function Landing() {
                 </div>
               </div>
               <div className="mx-auto mt-12 flex max-w-7xl items-center justify-between border-t border-white/10 pt-6 text-xs text-white/50">
-                <span>© {new Date().getFullYear()} Sinapsa</span>
+                <span>© {new Date().getFullYear()} Sinapsa · un producto de OPENSYS LATAM GROUP, SpA</span>
                 <span>sinapsahq.com</span>
               </div>
             </footer>

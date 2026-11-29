@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CONTACT_EMAIL, LegalPage } from "@/components/landing/LegalPage";
+import { COMPANY, CONTACT_EMAIL, LegalPage } from "@/components/landing/LegalPage";
 
 export const metadata: Metadata = { title: "Política de privacidad — Sinapsa" };
 
@@ -12,6 +12,10 @@ export default function PrivacyPage() {
           las cuentas de WhatsApp, Instagram, Facebook Messenger y Google Calendar de sus usuarios para enviar y
           recibir mensajes y gestionar citas a través de una API. Esta política explica qué datos tratamos, para qué y
           cómo los protegemos.
+        </p>
+        <p>
+          El responsable del tratamiento es <strong>{COMPANY.name}</strong> (RUT {COMPANY.rut}), con domicilio en{" "}
+          {COMPANY.address}, empresa que desarrolla y opera Sinapsa.
         </p>
       </section>
 

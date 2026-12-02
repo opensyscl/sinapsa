@@ -411,55 +411,64 @@ Si te aceptan como Solution Partner, recibes:
 
 ## 13. Checklist de "listo para producción"
 
-Imprímelo y tachalo:
+Estado al 2026-12-02. Dominio real: `sinapsahq.com` (app en `app.`, API en `api.`).
 
-### Setup base (1-3 días)
-- [ ] Cuenta Facebook personal
-- [ ] Business Manager creado
-- [ ] **Verificación de empresa aprobada** (BLOQUEANTE, hazlo primero)
-- [ ] Página de Facebook
-- [ ] Cuenta Instagram Business vinculada a la página
-- [ ] Dominios configurados: `sinapsa.app`, `api.sinapsa.app`, `app.sinapsa.app`
-- [ ] Política de privacidad pública en `sinapsa.app/privacy`
-- [ ] Términos de Servicio públicos en `sinapsa.app/terms`
+### Setup base
+- [x] Cuenta Facebook personal
+- [x] Portfolio comercial «Sinapsa» (ID 1236883484945605)
+- [x] **Verificación del negocio aprobada** como persona natural (JOSBERT ROLANDO HERNANDEZ RIERA, nombre comercial Sinapsa) el 2026-12-02
+- [x] Dominio `sinapsahq.com` verificado en Meta (TXT en Cloudflare)
+- [x] Página de Facebook «Sinapsa»
+- [x] Cuenta Instagram profesional @elephant.28204302 vinculada a la página Sinapsa (cuenta de prueba)
+- [x] Correo `hola@sinapsahq.com` (Cloudflare Email Routing → Gmail)
+- [ ] Política de privacidad y términos en `sinapsahq.com` cargados en la app (hoy la app apunta a `sinapsa.app/terminos-condiciones`)
 
-### App Meta (1 día)
-- [ ] App tipo Business creada
-- [ ] App Domains, Privacy URL, ToS URL en Settings → Basic
-- [ ] App icon 1024x1024
-- [ ] `META_APP_ID` apuntado
-- [ ] `META_APP_SECRET` apuntado y guardado en vault (NO en frontend)
+### App Meta «sinapsa» (ID 978978551177929, modo desarrollo)
+- [x] App tipo Business creada
+- [x] Dominio de la app: `app.sinapsahq.com`
+- [ ] URL de privacidad y términos actualizadas a `sinapsahq.com`
+- [x] `META_APP_ID` en local y producción
+- [x] `META_APP_SECRET` en local y producción (rotarlo: se pegó en un chat)
 - [ ] `data_deletion_callback_url` configurada
 
-### Productos (1-2 días)
-- [ ] WhatsApp añadido + WABA test funcionando
-- [ ] Número WA real añadido + verificado (cuando esté listo prod)
-- [ ] Instagram + página vinculada
-- [ ] Messenger + page access token
+### Productos
+- [x] WhatsApp: número de prueba +1 555 136-6698 (phone 1504395829413801, WABA 2361621857950415); mensaje de prueba recibido
+- [x] Usuario del sistema `sinapsa-api` con token permanente
+- [ ] Número WA real de Sinapsa (no el personal)
+- [x] Instagram: caso de uso agregado
+- [ ] Messenger: page access token y prueba
 
-### Embedded Signup (1 hora)
-- [ ] WA Embedded Signup config creado → `META_WA_EMBEDDED_SIGNUP_CONFIG_ID`
-- [ ] IG Embedded Signup config creado → `META_IG_EMBEDDED_SIGNUP_CONFIG_ID`
-- [ ] FB Embedded Signup config creado → `META_FB_EMBEDDED_SIGNUP_CONFIG_ID`
+### Inicio de sesión con Facebook para empresas
+- [x] «Iniciar sesión con el SDK para JavaScript» activado; dominio permitido `https://app.sinapsahq.com/`
+- [x] URI de redirección OAuth válida: `https://app.sinapsahq.com/connect`
+- [ ] WA Embedded Signup config → `META_WA_EMBEDDED_SIGNUP_CONFIG_ID`
+- [x] IG config «Sinapsa Instagram (token de usuario)» → `META_IG_EMBEDDED_SIGNUP_CONFIG_ID=3189733611224451` (la de token de sistema 2625011514578715 quedó sin uso)
+- [ ] FB/Messenger config → `META_FB_EMBEDDED_SIGNUP_CONFIG_ID`
 
-### Webhooks (1 hora)
-- [ ] WA webhook → `https://api.sinapsa.app/webhooks/meta/whatsapp`
-- [ ] WA suscrito a `messages, message_template_status_update, account_*`
-- [ ] IG webhook → `https://api.sinapsa.app/webhooks/meta/instagram`
-- [ ] FB webhook → `https://api.sinapsa.app/webhooks/meta/messenger`
-- [ ] `META_WEBHOOK_VERIFY_TOKEN` cargado en `.env` Sinapsa
-- [ ] Test inbound real funciona (envía un WA al número de prueba → llega a la bandeja)
+### Código de Sinapsa
+- [x] Botón «Conectar Instagram» en `/integraciones/instagram` → Hosted Connect Page → popup de Meta
+- [x] Backend: token del popup validado con `debug_token`, pasado a larga duración, páginas con Instagram → un canal por perfil, suscripción `subscribed_apps` de la página
+- [ ] Probar la conexión real de punta a punta (pendiente de que el usuario la complete)
+- [ ] Pantalla post-conexión: cuentas con interruptor, tipos de interacción (menciones e historias, comentarios, DMs)
+- [ ] Comentarios de Instagram (webhook `comments`)
+- [ ] Messenger por botón
 
-### App Review (1-3 semanas, en paralelo)
-- [ ] Screencast video grabado
-- [ ] WhatsApp permisos solicitados → ⏳ pending → ✅ approved
-- [ ] Instagram permisos solicitados → ⏳ pending → ✅ approved
-- [ ] Messenger permisos solicitados → ⏳ pending → ✅ approved
+### Webhooks
+- [x] Endpoint vivo en `https://api.sinapsahq.com/webhooks/meta/{whatsapp|instagram|messenger}` (rechaza verify token incorrecto)
+- [ ] WA webhook registrado en Meta y suscrito a `messages, message_template_status_update, account_*`
+- [ ] IG webhook registrado en Meta
+- [ ] FB webhook registrado en Meta
+- [ ] Test inbound real (un DM o WA llega a la Bandeja)
+
+### App Review (1-3 semanas)
+- [ ] Screencast grabado
+- [ ] WhatsApp permisos solicitados → aprobados
+- [ ] Instagram permisos solicitados → aprobados
+- [ ] Messenger permisos solicitados → aprobados
 
 ### Sinapsa prod
-- [ ] `.env` con todas las variables anteriores
-- [ ] HTTPS configurado en api.sinapsa.app
-- [ ] HTTPS configurado en app.sinapsa.app (Hosted Connect Page)
+- [x] HTTPS en `api.sinapsahq.com` y `app.sinapsahq.com`
+- [x] Deploy con `deploy/deploy.sh` (si el build falla por DNS, compilar con `--network host`)
 - [ ] Cliente SaaS de prueba probó el SDK end-to-end con un cliente final real
 - [ ] Mensajes inbound + outbound funcionan
 - [ ] Webhooks salientes a clientes SaaS funcionan

@@ -7,6 +7,7 @@ import {
   CheckmarkCircle01Icon,
   AlertCircleIcon,
   WhatsappIcon,
+  InstagramIcon,
   GoogleIcon,
   Loading03Icon,
 } from "@hugeicons/core-free-icons";
@@ -31,6 +32,7 @@ type SessionInfo = {
     app_id: string;
     graph_version: string;
     wa_embedded_signup_config_id: string;
+    ig_embedded_signup_config_id: string | null;
   };
   google: {
     enabled: boolean;
@@ -38,6 +40,13 @@ type SessionInfo = {
 };
 
 const META_TYPES = ["whatsapp", "instagram", "messenger"];
+
+// Tipos de Meta que ya se conectan por botón (Messenger llega después)
+type MetaKind = "whatsapp" | "instagram";
+const META_LABEL: Record<MetaKind, string> = { whatsapp: "WhatsApp", instagram: "Instagram" };
+
+const metaConfigId = (info: SessionInfo, kind: MetaKind) =>
+  kind === "instagram" ? info.meta.ig_embedded_signup_config_id : info.meta.wa_embedded_signup_config_id;
 
 declare global {
   interface Window {
@@ -128,12 +137,30 @@ function ConnectInner() {
     document.body.appendChild(script);
   }, [info]);
 
-  const launchEmbeddedSignup = () => {
-    if (!info || !window.FB) {
+  const launchEmbeddedSignup = (kind: MetaKind) => {
+    const configId = info && metaConfigId(info, kind);
+    if (!info || !window.FB || !configId) {
       setError("FB SDK no disponible.");
       return;
     }
     setStep("popping");
+
+    if (kind === "instagram") {
+      // Inicio de sesión con Facebook para empresas: solo devuelve un code; el backend
+      // lista las páginas compartidas y saca de ahí el perfil de Instagram.
+      window.FB.login(
+        (response) => {
+          if (!response?.authResponse?.code) {
+            setStep("idle");
+            notifyAndClose({ type: "sinapsa:cancelled" }, info.session.return_url);
+            return;
+          }
+          completeConnect({ channel_type: "instagram", code: response.authResponse.code });
+        },
+        { config_id: configId, response_type: "code", override_default_response_type: true },
+      );
+      return;
+    }
 
     window.FB.login(
       (response) => {
@@ -150,10 +177,15 @@ function ConnectInner() {
         const phoneNumberId = (response.authResponse as { phone_number_id?: string })?.phone_number_id ?? "";
         const wabaId = (response.authResponse as { waba_id?: string })?.waba_id ?? "";
 
-        completeConnect(response.authResponse.code, phoneNumberId, wabaId);
+        completeConnect({
+          channel_type: "whatsapp",
+          code: response.authResponse.code,
+          phone_number_id: phoneNumberId,
+          waba_id: wabaId,
+        });
       },
       {
-        config_id: info.meta.wa_embedded_signup_config_id,
+        config_id: configId,
         response_type: "code",
         override_default_response_type: true,
         extras: { sessionInfoVersion: 3 },
@@ -191,7 +223,7 @@ function ConnectInner() {
     }
   };
 
-  const completeConnect = async (code: string, phoneNumberId: string, wabaId: string) => {
+  const completeConnect = async (body: { channel_type: MetaKind; code: string; phone_number_id?: string; waba_id?: string }) => {
     if (!info || !token) return;
     setStep("exchanging");
 
@@ -201,12 +233,7 @@ function ConnectInner() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({
-            channel_type: "whatsapp",
-            code,
-            phone_number_id: phoneNumberId,
-            waba_id: wabaId,
-          }),
+          body: JSON.stringify(body),
         },
       );
       const data = await r.json();
@@ -262,10 +289,14 @@ function ConnectInner() {
     );
   }
 
-  const metaReady = !!info.meta.app_id && !!info.meta.wa_embedded_signup_config_id;
-  const wantsMeta = info.session.allowed_channel_types.some((t) => META_TYPES.includes(t));
-  const wantsGoogle = info.session.allowed_channel_types.includes("google_calendar");
+  const allowed = info.session.allowed_channel_types;
+  const metaKinds = (["whatsapp", "instagram"] as const).filter((k) => allowed.includes(k));
+  const metaReady = (kind: MetaKind) => !!info.meta.app_id && !!metaConfigId(info, kind);
+  const wantsMeta = allowed.some((t) => META_TYPES.includes(t));
+  const wantsGoogle = allowed.includes("google_calendar");
   const onlyGoogle = wantsGoogle && !wantsMeta;
+  const onlyInstagram = metaKinds.length === 1 && metaKinds[0] === "instagram" && !wantsGoogle;
+  const heroIcon = onlyGoogle ? GoogleIcon : onlyInstagram ? InstagramIcon : WhatsappIcon;
 
   return (
     <Card className="w-full max-w-md p-8">
@@ -278,14 +309,18 @@ function ConnectInner() {
           }
         >
           <HugeiconsIcon
-            icon={onlyGoogle ? GoogleIcon : WhatsappIcon}
+            icon={heroIcon}
             size={26}
             className={onlyGoogle ? "text-foreground" : "text-positive"}
           />
         </div>
         <h1 className="text-xl font-semibold tracking-tight">
           {info.session.display_label ??
-            (onlyGoogle ? "Conecta tu Google Calendar" : "Conecta tu WhatsApp Business")}
+            (onlyGoogle
+              ? "Conecta tu Google Calendar"
+              : onlyInstagram
+                ? "Conecta tu Instagram"
+                : "Conecta tu WhatsApp Business")}
         </h1>
         <p className="text-sm text-muted-foreground">
           {onlyGoogle
@@ -301,11 +336,11 @@ function ConnectInner() {
         </div>
       </div>
 
-      {wantsMeta && !metaReady && (
+      {metaKinds.some((k) => !metaReady(k)) && (
         <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
-          <strong>Modo dev:</strong> el backend no tiene <code>META_APP_ID</code> /{" "}
-          <code>META_WA_EMBEDDED_SIGNUP_CONFIG_ID</code> configurados. El popup
-          oficial de Meta no funcionará hasta que pases App Review y configures las
+          <strong>Modo dev:</strong> el backend no tiene <code>META_APP_ID</code> o el{" "}
+          <code>config_id</code> de {metaKinds.filter((k) => !metaReady(k)).map((k) => META_LABEL[k]).join(" y ")}{" "}
+          configurado. El popup oficial de Meta no funcionará hasta que configures las
           variables de entorno en el servidor.
         </div>
       )}
@@ -318,17 +353,21 @@ function ConnectInner() {
       )}
 
       <div className="mt-6 flex flex-col gap-2">
-        {wantsMeta && (
+        {metaKinds.map((kind, i) => (
           <Button
-            onClick={launchEmbeddedSignup}
-            disabled={!metaReady || step !== "idle"}
+            key={kind}
+            onClick={() => launchEmbeddedSignup(kind)}
+            disabled={!metaReady(kind) || step !== "idle"}
+            variant={i === 0 ? "primary" : "outline"}
             className="w-full"
           >
             {step === "popping" && "Esperando ventana de Meta…"}
             {step === "exchanging" && "Conectando…"}
-            {step !== "popping" && step !== "exchanging" && "Continuar con Meta"}
+            {step !== "popping" &&
+              step !== "exchanging" &&
+              (metaKinds.length > 1 ? `Continuar con ${META_LABEL[kind]}` : "Continuar con Meta")}
           </Button>
-        )}
+        ))}
         {wantsGoogle && (
           <Button
             onClick={launchGoogle}

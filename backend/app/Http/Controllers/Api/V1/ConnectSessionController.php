@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Channels\Enums\ChannelType;
+use App\Channels\Instagram\Services\InstagramLoginService;
 use App\Channels\WhatsAppCloud\Services\MetaEmbeddedSignupService;
 use App\Connect\ConnectSessionTokenService;
 use App\Exceptions\ApiException;
@@ -41,6 +42,7 @@ use Throwable;
  *  - POST /api/v1/connect-sessions/{token}/complete
  *      Público (auth via JWT en path).
  *      Body (WA): { code, phone_number_id, waba_id, channel_type: "whatsapp" }
+ *      Body (IG): { code, channel_type: "instagram" }
  *      Ejecuta el Embedded Signup, persiste el Channel y marca la sesión completed.
  *      → { channel: {...}, session: {...} }
  */
@@ -108,6 +110,7 @@ class ConnectSessionController extends Controller
                 'app_id' => config('sinapsa.meta.app_id'),
                 'graph_version' => config('sinapsa.meta.graph_version'),
                 'wa_embedded_signup_config_id' => config('sinapsa.meta.wa_embedded_signup_config_id'),
+                'ig_embedded_signup_config_id' => config('sinapsa.meta.ig_embedded_signup_config_id'),
             ],
             'google' => [
                 'enabled' => $google->isConfigured(),
@@ -119,7 +122,12 @@ class ConnectSessionController extends Controller
      * Completa la sesión usando los IDs que Meta devolvió en el popup.
      * Ejecuta el flujo Embedded Signup ya implementado y persiste el Channel.
      */
-    public function complete(Request $request, string $token, MetaEmbeddedSignupService $service): JsonResponse
+    public function complete(
+        Request $request,
+        string $token,
+        MetaEmbeddedSignupService $service,
+        InstagramLoginService $instagram,
+    ): JsonResponse
     {
         $session = $this->resolveSession($token);
 
@@ -129,7 +137,7 @@ class ConnectSessionController extends Controller
                 ChannelType::Instagram->value,
                 ChannelType::Messenger->value,
             ])],
-            'code' => ['required_if:channel_type,whatsapp', 'string'],
+            'code' => ['required_unless:channel_type,messenger', 'string'],
             'phone_number_id' => ['required_if:channel_type,whatsapp', 'string'],
             'waba_id' => ['required_if:channel_type,whatsapp', 'string'],
             'display_name' => ['nullable', 'string', 'max:120'],
@@ -143,9 +151,8 @@ class ConnectSessionController extends Controller
         }
 
         try {
-            // De momento solo WhatsApp tiene Embedded Signup automatizado.
-            // IG / Messenger Embedded Signup se añade en una iteración posterior.
-            if ($data['channel_type'] !== ChannelType::WhatsApp->value) {
+            // Messenger por botón se añade en una iteración posterior.
+            if ($data['channel_type'] === ChannelType::Messenger->value) {
                 throw ApiException::invalidRequest(
                     'channel_type_not_implemented',
                     "Embedded Signup for [{$data['channel_type']}] is not implemented yet.",
@@ -153,18 +160,24 @@ class ConnectSessionController extends Controller
                 );
             }
 
-            $channel = $service->connect(
-                workspaceId: $session->workspace_id,
-                code: $data['code'],
-                phoneNumberId: $data['phone_number_id'],
-                wabaId: $data['waba_id'],
-                displayName: $data['display_name'] ?? null,
-            );
+            $channels = $data['channel_type'] === ChannelType::Instagram->value
+                ? $instagram->connect($session->workspace_id, $data['code'])
+                : [$service->connect(
+                    workspaceId: $session->workspace_id,
+                    code: $data['code'],
+                    phoneNumberId: $data['phone_number_id'],
+                    wabaId: $data['waba_id'],
+                    displayName: $data['display_name'] ?? null,
+                )];
 
-            $channel->forceFill([
-                'end_user_id' => $session->end_user_id,
-                'client_metadata' => $session->client_metadata,
-            ])->save();
+            foreach ($channels as $connected) {
+                $connected->forceFill([
+                    'end_user_id' => $session->end_user_id,
+                    'client_metadata' => $session->client_metadata,
+                ])->save();
+            }
+            // Si el cliente compartió varios perfiles de Instagram, la sesión apunta al primero.
+            $channel = $channels[0];
 
             $session->forceFill([
                 'status' => ConnectSession::STATUS_COMPLETED,

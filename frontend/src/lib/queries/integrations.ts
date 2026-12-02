@@ -44,14 +44,14 @@ export function useDisconnectIntegration() {
   });
 }
 
-/** Abre la Hosted Connect Page de Sinapsa para conectar Google Calendar desde el dashboard. */
-export function useConnectGoogleCalendar() {
+/** Abre la Hosted Connect Page de Sinapsa desde el dashboard para conectar un tipo. */
+export function useConnectHosted(type: "google_calendar" | "instagram") {
   return useMutation({
     mutationFn: async () => {
       const { data } = await api.post<{ hosted_url: string }>("/api/v1/connect-sessions", {
-        allowed_channel_types: ["google_calendar"],
+        allowed_channel_types: [type],
         display_label: "Sinapsa",
-        return_url: `${window.location.origin}/canales?tipo=google_calendar`,
+        return_url: `${window.location.origin}/canales?tipo=${type}`,
       });
       return data.hosted_url;
     },

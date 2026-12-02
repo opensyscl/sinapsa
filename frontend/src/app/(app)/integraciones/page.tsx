@@ -21,7 +21,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Page, PageHeader } from "@/components/app/Page";
 import { useChannels } from "@/lib/queries/channels";
-import { useConnectGoogleCalendar, useIntegrations, type Integration } from "@/lib/queries/integrations";
+import { useConnectHosted, useIntegrations, type Integration } from "@/lib/queries/integrations";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ const CATALOG: { category: string; items: CatalogItem[] }[] = [
     category: "Mensajería",
     items: [
       { id: "whatsapp", name: "WhatsApp", description: "WhatsApp Cloud API: mensajes, plantillas y estados.", icon: WhatsappIcon, available: true },
-      { id: "instagram", name: "Instagram", description: "DMs de Instagram Business.", icon: InstagramIcon, available: true, note: "Conexión desde el botón pendiente" },
+      { id: "instagram", name: "Instagram", description: "DMs de Instagram Business.", icon: InstagramIcon, available: true },
       { id: "messenger", name: "Messenger", description: "Mensajes de páginas de Facebook.", icon: FacebookIcon, available: true, note: "Conexión desde el botón pendiente" },
       { id: "telegram", name: "Telegram", description: "Bots de Telegram.", icon: TelegramIcon, available: false },
       { id: "tiktok", name: "TikTok", description: "Mensajes directos de TikTok Business.", icon: TiktokIcon, available: false },
@@ -80,8 +80,9 @@ const CATALOG: { category: string; items: CatalogItem[] }[] = [
 const integrationId = (i: Integration) =>
   i.products.includes("calendar") ? "google_calendar" : i.provider;
 
-function ConnectGoogleButton() {
-  const connect = useConnectGoogleCalendar();
+// Abre la Hosted Connect Page (popup de Google o de Meta según el tipo)
+function ConnectHostedButton({ type }: { type: "google_calendar" | "instagram" }) {
+  const connect = useConnectHosted(type);
   return (
     <div className="flex flex-col items-end gap-1">
       <Button size="sm" onClick={() => connect.mutate()} disabled={connect.isPending}>
@@ -115,8 +116,8 @@ function CatalogRow({ item, connected }: { item: CatalogItem; connected: number 
           ) : (
             <span className="text-sm text-muted-foreground">Sin conectar</span>
           )}
-          {item.id === "google_calendar" ? (
-            <ConnectGoogleButton />
+          {item.id === "google_calendar" || item.id === "instagram" ? (
+            <ConnectHostedButton type={item.id} />
           ) : (
             <Link href="/canales" className={buttonVariants({ variant: "outline", size: "sm" })}>
               Conectar

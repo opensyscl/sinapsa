@@ -42,7 +42,7 @@ use Throwable;
  *  - POST /api/v1/connect-sessions/{token}/complete
  *      Público (auth via JWT en path).
  *      Body (WA): { code, phone_number_id, waba_id, channel_type: "whatsapp" }
- *      Body (IG): { code, channel_type: "instagram" }
+ *      Body (IG): { access_token | code, channel_type: "instagram" }
  *      Ejecuta el Embedded Signup, persiste el Channel y marca la sesión completed.
  *      → { channel: {...}, session: {...} }
  */
@@ -137,7 +137,8 @@ class ConnectSessionController extends Controller
                 ChannelType::Instagram->value,
                 ChannelType::Messenger->value,
             ])],
-            'code' => ['required_unless:channel_type,messenger', 'string'],
+            'code' => ['required_if:channel_type,whatsapp', 'required_without:access_token', 'string'],
+            'access_token' => ['nullable', 'string'],
             'phone_number_id' => ['required_if:channel_type,whatsapp', 'string'],
             'waba_id' => ['required_if:channel_type,whatsapp', 'string'],
             'display_name' => ['nullable', 'string', 'max:120'],
@@ -161,7 +162,7 @@ class ConnectSessionController extends Controller
             }
 
             $channels = $data['channel_type'] === ChannelType::Instagram->value
-                ? $instagram->connect($session->workspace_id, $data['code'])
+                ? $instagram->connect($session->workspace_id, $data['code'] ?? null, $data['access_token'] ?? null)
                 : [$service->connect(
                     workspaceId: $session->workspace_id,
                     code: $data['code'],

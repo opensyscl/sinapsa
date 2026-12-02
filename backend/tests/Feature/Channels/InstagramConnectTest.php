@@ -45,6 +45,7 @@ class InstagramConnectTest extends TestCase
     {
         Http::fake([
             'graph.facebook.com/*/oauth/access_token*' => Http::response(['access_token' => 'suat-token']),
+            'graph.facebook.com/*/debug_token*' => Http::response(['data' => ['is_valid' => true, 'app_id' => 'app-1']]),
             'graph.facebook.com/*/me/accounts*' => Http::response(['data' => $pages]),
             'graph.facebook.com/*/subscribed_apps*' => Http::response(['success' => true]),
         ]);
@@ -92,6 +93,42 @@ class InstagramConnectTest extends TestCase
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/page-2/'));
         // El token de usuario se pasa a larga duración antes de pedir las páginas
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'grant_type=fb_exchange_token'));
+    }
+
+    public function test_complete_accepts_browser_access_token_after_debug_token(): void
+    {
+        [, , $jwt] = $this->connectSession();
+        $this->fakeMeta([[
+            'id' => 'page-1',
+            'name' => 'Sinapsa',
+            'access_token' => 'page-token-1',
+            'instagram_business_account' => ['id' => 'ig-1', 'username' => 'marca'],
+        ]]);
+
+        $this->postJson("/api/v1/connect-sessions/{$jwt}/complete", [
+            'channel_type' => 'instagram',
+            'access_token' => 'short-user-token',
+        ])->assertOk()->assertJsonPath('channel.external_id', 'ig-1');
+
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/debug_token')
+            && str_contains($r->url(), 'input_token=short-user-token'));
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'code='));
+    }
+
+    public function test_rejects_access_token_from_another_app(): void
+    {
+        [, $session, $jwt] = $this->connectSession();
+        Http::fake([
+            'graph.facebook.com/*/debug_token*' => Http::response(['data' => ['is_valid' => true, 'app_id' => 'otra-app']]),
+        ]);
+
+        $this->postJson("/api/v1/connect-sessions/{$jwt}/complete", [
+            'channel_type' => 'instagram',
+            'access_token' => 'token-ajeno',
+        ])->assertStatus(422);
+
+        $this->assertSame(ConnectSession::STATUS_FAILED, $session->refresh()->status);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/me/accounts'));
     }
 
     public function test_complete_fails_when_no_instagram_profile_was_shared(): void

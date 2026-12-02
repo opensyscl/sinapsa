@@ -15,8 +15,8 @@ use RuntimeException;
  * con una configuración de token de acceso de usuario (popup tipo "Sinapsa solicita…"
  * en el que el cliente elige sus páginas).
  *
- *  1. Exchange code (del popup FB.login con config_id) → token de usuario corto, y de
- *     ahí → token de larga duración. Los page tokens que salen de un token largo no caducan.
+ *  1. Token de usuario corto del popup FB.login con config_id (validado con debug_token
+ *     contra nuestra app) o, si viene un code, su exchange → token de larga duración. Los page tokens que salen de un token largo no caducan.
  *  2. GET /me/accounts → páginas que el cliente compartió, con su page token y su
  *     instagram_business_account.
  *  3. POST /{page_id}/subscribed_apps para que Meta mande los DMs a nuestro webhook.
@@ -35,7 +35,7 @@ class InstagramLoginService
     /**
      * @return list<Channel>  uno por cada página con perfil de Instagram profesional.
      */
-    public function connect(int $workspaceId, string $code): array
+    public function connect(int $workspaceId, ?string $code = null, ?string $accessToken = null): array
     {
         $appId = (string) config('sinapsa.meta.app_id');
         $appSecret = (string) config('sinapsa.meta.app_secret');
@@ -43,11 +43,10 @@ class InstagramLoginService
             throw new RuntimeException('META_APP_ID / META_APP_SECRET no configurados.');
         }
 
-        $userToken = $this->exchangeForLongLived(
-            $this->exchangeCode($code, $appId, $appSecret),
-            $appId,
-            $appSecret,
-        );
+        $shortToken = $accessToken !== null
+            ? $this->assertTokenIsOurs($accessToken, $appId, $appSecret)
+            : $this->exchangeCode((string) $code, $appId, $appSecret);
+        $userToken = $this->exchangeForLongLived($shortToken, $appId, $appSecret);
 
         $resp = $this->graph->withAccessToken($userToken)->get('/me/accounts', [
             'fields' => 'id,name,access_token,instagram_business_account{id,username,name}',
@@ -121,6 +120,27 @@ class InstagramLoginService
         $this->throwIfFailed($resp, 'oauth.exchange_code');
 
         return (string) data_get($resp->json(), 'access_token');
+    }
+
+    /**
+     * El token llega desde el navegador: confirmamos con debug_token que lo emitió
+     * nuestra app y que sigue vigente antes de usarlo.
+     */
+    protected function assertTokenIsOurs(string $token, string $appId, string $appSecret): string
+    {
+        $base = (string) config('sinapsa.meta.graph_url');
+        $resp = Http::timeout(10)->get("{$base}/debug_token", [
+            'input_token' => $token,
+            'access_token' => "{$appId}|{$appSecret}",
+        ]);
+        $this->throwIfFailed($resp, 'oauth.debug_token');
+
+        $data = (array) data_get($resp->json(), 'data', []);
+        if (! ($data['is_valid'] ?? false) || (string) ($data['app_id'] ?? '') !== $appId) {
+            throw new RuntimeException('El token de Meta no es válido para esta app.');
+        }
+
+        return $token;
     }
 
     protected function exchangeForLongLived(string $userToken, string $appId, string $appSecret): string

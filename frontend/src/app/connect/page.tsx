@@ -54,7 +54,7 @@ declare global {
       init: (cfg: { appId: string; version: string; xfbml?: boolean }) => void;
       login: (
         cb: (response: {
-          authResponse?: { code?: string };
+          authResponse?: { code?: string; accessToken?: string };
           status?: string;
         }) => void,
         opts: { config_id: string; response_type?: string; override_default_response_type?: boolean; extras?: Record<string, unknown> },
@@ -146,18 +146,20 @@ function ConnectInner() {
     setStep("popping");
 
     if (kind === "instagram") {
-      // Inicio de sesión con Facebook para empresas: solo devuelve un code; el backend
-      // lista las páginas compartidas y saca de ahí el perfil de Instagram.
+      // Inicio de sesión con Facebook para empresas con token de usuario. Pedimos el token
+      // (no un code): el code del JS SDK falla en el exchange por redirect_uri. El backend
+      // lo valida con debug_token, lo alarga y saca el Instagram de las páginas compartidas.
       window.FB.login(
         (response) => {
-          if (!response?.authResponse?.code) {
+          const accessToken = response?.authResponse?.accessToken;
+          if (!accessToken) {
             setStep("idle");
             notifyAndClose({ type: "sinapsa:cancelled" }, info.session.return_url);
             return;
           }
-          completeConnect({ channel_type: "instagram", code: response.authResponse.code });
+          completeConnect({ channel_type: "instagram", access_token: accessToken });
         },
-        { config_id: configId, response_type: "code", override_default_response_type: true },
+        { config_id: configId },
       );
       return;
     }
@@ -223,7 +225,13 @@ function ConnectInner() {
     }
   };
 
-  const completeConnect = async (body: { channel_type: MetaKind; code: string; phone_number_id?: string; waba_id?: string }) => {
+  const completeConnect = async (body: {
+    channel_type: MetaKind;
+    code?: string;
+    access_token?: string;
+    phone_number_id?: string;
+    waba_id?: string;
+  }) => {
     if (!info || !token) return;
     setStep("exchanging");
 

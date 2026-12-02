@@ -12,10 +12,11 @@ use RuntimeException;
 
 /**
  * Conecta perfiles de Instagram vía "Inicio de sesión con Facebook para empresas"
- * (configuración "API de Instagram (inicio de sesión unificado)" en la app Meta).
+ * con una configuración de token de acceso de usuario (popup tipo "Sinapsa solicita…"
+ * en el que el cliente elige sus páginas).
  *
- *  1. Exchange code (del popup FB.login con config_id) → token de usuario del sistema
- *     de integración comercial (no caduca, porque la configuración pide SUAT).
+ *  1. Exchange code (del popup FB.login con config_id) → token de usuario corto, y de
+ *     ahí → token de larga duración. Los page tokens que salen de un token largo no caducan.
  *  2. GET /me/accounts → páginas que el cliente compartió, con su page token y su
  *     instagram_business_account.
  *  3. POST /{page_id}/subscribed_apps para que Meta mande los DMs a nuestro webhook.
@@ -42,7 +43,11 @@ class InstagramLoginService
             throw new RuntimeException('META_APP_ID / META_APP_SECRET no configurados.');
         }
 
-        $userToken = $this->exchangeCode($code, $appId, $appSecret);
+        $userToken = $this->exchangeForLongLived(
+            $this->exchangeCode($code, $appId, $appSecret),
+            $appId,
+            $appSecret,
+        );
 
         $resp = $this->graph->withAccessToken($userToken)->get('/me/accounts', [
             'fields' => 'id,name,access_token,instagram_business_account{id,username,name}',
@@ -114,6 +119,20 @@ class InstagramLoginService
             'redirect_uri' => '', // FB.login del JS SDK no usa redirect_uri propio
         ]);
         $this->throwIfFailed($resp, 'oauth.exchange_code');
+
+        return (string) data_get($resp->json(), 'access_token');
+    }
+
+    protected function exchangeForLongLived(string $userToken, string $appId, string $appSecret): string
+    {
+        $base = (string) config('sinapsa.meta.graph_url');
+        $resp = Http::timeout(10)->get("{$base}/oauth/access_token", [
+            'grant_type' => 'fb_exchange_token',
+            'client_id' => $appId,
+            'client_secret' => $appSecret,
+            'fb_exchange_token' => $userToken,
+        ]);
+        $this->throwIfFailed($resp, 'oauth.exchange_long_lived');
 
         return (string) data_get($resp->json(), 'access_token');
     }

@@ -90,6 +90,8 @@ class InstagramConnectTest extends TestCase
             && str_contains($r->url(), 'subscribed_fields=messages')
             && $r->hasHeader('Authorization', 'Bearer page-token-1'));
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/page-2/'));
+        // El token de usuario se pasa a larga duración antes de pedir las páginas
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'grant_type=fb_exchange_token'));
     }
 
     public function test_complete_fails_when_no_instagram_profile_was_shared(): void

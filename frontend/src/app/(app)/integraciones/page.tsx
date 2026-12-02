@@ -81,7 +81,7 @@ const integrationId = (i: Integration) =>
   i.products.includes("calendar") ? "google_calendar" : i.provider;
 
 // Abre la Hosted Connect Page (popup de Google o de Meta según el tipo)
-function ConnectHostedButton({ type }: { type: "google_calendar" | "instagram" }) {
+function ConnectHostedButton({ type }: { type: "google_calendar" }) {
   const connect = useConnectHosted(type);
   return (
     <div className="flex flex-col items-end gap-1">
@@ -116,8 +116,12 @@ function CatalogRow({ item, connected }: { item: CatalogItem; connected: number 
           ) : (
             <span className="text-sm text-muted-foreground">Sin conectar</span>
           )}
-          {item.id === "google_calendar" || item.id === "instagram" ? (
+          {item.id === "google_calendar" ? (
             <ConnectHostedButton type={item.id} />
+          ) : item.id === "instagram" ? (
+            <Link href="/integraciones/instagram" className={buttonVariants({ size: "sm" })}>
+              Conectar
+            </Link>
           ) : (
             <Link href="/canales" className={buttonVariants({ variant: "outline", size: "sm" })}>
               Conectar

@@ -9,7 +9,7 @@ export default function TermsPage() {
       <section>
         <p>
           Estas condiciones regulan el uso de Sinapsa (sinapsahq.com), su panel y su API, servicio prestado por{" "}
-          {COMPANY.name} (RUT {COMPANY.rut}), con domicilio en {COMPANY.address}. Al crear una cuenta o usar el
+          {COMPANY.name} ({COMPANY.location}), titular de Sinapsa. Al crear una cuenta o usar el
           servicio aceptas estas condiciones.
         </p>
       </section>

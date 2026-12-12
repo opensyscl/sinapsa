@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sinapsa · Configurar Instagram en Meta</title>
+<title>Sinapsa · Instagram en Meta</title>
 <style>
   :root{
     --frame:#0c0c0e; --sheet:#151518; --ink:#ececf0; --muted:#8d8d98; --rule:#26262c;
@@ -61,8 +61,8 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Configurar Instagram en Meta</h1>
-      <p>Paso a paso para dejar la app Sinapsa (de OpenSys) lista y pasar App Review. El avance se guarda en este navegador.</p>
+      <h1>Instagram en Meta</h1>
+      <p>Estado al 12 dic 2026 y lo que falta para conectar Instagram y pasar App Review. Marca lo que vayas haciendo: se guarda en este navegador.</p>
     </div>
     <div class="progress"><b id="pDone">0</b> / <span id="pTotal">0</span> pasos</div>
   </header>
@@ -95,56 +95,53 @@
 
 <script>
 const C = (v, label) => ({ v, label });
+const APP = 'https://developers.facebook.com/apps/978978551177929';
+const BM = 'https://business.facebook.com/latest/settings';
+const BID = '?business_id=1236883484945605';
 const PHASES = [
-  { id:'f1', title:'1. Cuenta y empresa', goal:'Lo que Meta exige antes de todo. La verificación tarda 1–3 días: empieza por aquí.', steps:[
-    { t:'Crear el Business Manager de OpenSys', d:'Entra a <a href="https://business.facebook.com" target="_blank">business.facebook.com</a> → Crear cuenta. Nombre legal exacto: OPENSYS LATAM GROUP, SpA (RUT 78.307.111-8). Anota el Business Manager ID (Configuración → Información del negocio).', copy:[C('OPENSYS LATAM GROUP, SpA','Nombre legal'), C('78.307.111-8','RUT / Tax ID'), C('Antonio Bellet 193 Of 1210, Providencia, Santiago, Chile','Dirección')] },
-    { t:'Verificar la empresa', d:'Configuración del negocio → <a href="https://business.facebook.com/settings/security" target="_blank">Centro de seguridad</a> → Iniciar verificación. Sube documento legal y comprobante de dirección.', note:'Nombre: Certificado de Estatuto Actualizado (descárgalo de nuevo, reciente). Dirección: e-RUT o Carpeta Tributaria del SII con Antonio Bellet 193 (el contrato de arriendo virtual sirve de respaldo). La dirección del Business Manager tiene que ser la misma del documento.' },
-    { t:'Verificar el dominio', d:'Configuración del negocio → Seguridad de la marca → Dominios → agregar el dominio y usar el registro DNS TXT (en Cloudflare).', copy:[C('sinapsahq.com')] },
-    { t:'Crear la página de Facebook de Sinapsa', d:'Es la marca/producto; queda a nombre de OpenSys. <a href="https://www.facebook.com/pages/create" target="_blank">facebook.com/pages/create</a> y asígnala al Business Manager.' },
-    { t:'Pasar Instagram a cuenta profesional', d:'App de Instagram → Configuración → Tipo de cuenta → Cambiar a cuenta profesional → Empresa.' },
-    { t:'Vincular Instagram con la página', d:'Página de Facebook → Configuración → Cuentas vinculadas → Instagram → Conectar.' },
+  { id:'f1', title:'1. Cuenta y empresa', goal:'Portafolio «Sinapsa» (1236883484945605) verificado a nombre de JOSBERT ROLANDO HERNANDEZ RIERA.', steps:[
+    { done:true, t:'Portafolio comercial «Sinapsa»', d:'<a href="'+BM+'/business_info'+BID+'" target="_blank">Información del negocio</a>', copy:[C('1236883484945605','Business ID')] },
+    { done:true, t:'Verificación del negocio aprobada', d:'Verificado el 1 dic 2026 como persona natural, nombre comercial Sinapsa.' },
+    { done:true, t:'Dominio sinapsahq.com verificado', d:'TXT en Cloudflare.' },
+    { done:true, t:'Página de Facebook «Sinapsa» + Instagram profesional vinculado', d:'Cuenta de prueba @elephant.28204302.' },
+    { t:'Resolver «WhatsApp needs more information»', d:'Aviso en <a href="'+BM+'/security_center'+BID+'" target="_blank">Centro de seguridad</a>. No bloquea Instagram.' },
+    { done:true, t:'Páginas legales a nombre del verificado', d:'Privacidad, términos y pie a nombre de Josbert Rolando Hernández Riera (12 dic 2026).' },
   ]},
-  { id:'f2', title:'2. App en Meta', goal:'Una sola app tipo Business para WhatsApp, Instagram y Messenger.', steps:[
-    { t:'Crear la app tipo Business', d:'<a href="https://developers.facebook.com/apps" target="_blank">developers.facebook.com/apps</a> → Create app → Other → <b>Business</b> → elige el Business Manager de OpenSys.', copy:[C('Sinapsa','App name')], note:'La app se llama Sinapsa (lo que ven los usuarios en el popup); la dueña es OpenSys.' },
-    { t:'Llenar Settings → Basic', d:'Copia cada valor en su campo:', copy:[
-      C('sinapsahq.com','App Domains'), C('https://sinapsahq.com/privacy','Privacy Policy URL'),
-      C('https://sinapsahq.com/terms','Terms of Service URL'), C('https://sinapsahq.com/data-deletion','Data deletion URL'),
-      C('Business and pages','Category') ] },
-    { t:'Subir icono 1024×1024 y email de contacto', d:'También en Settings → Basic.' },
-    { t:'Agregar plataforma Website', d:'Settings → Basic → abajo "Add platform" → Website.', copy:[C('https://app.sinapsahq.com','Site URL')] },
-    { t:'Copiar App ID y App Secret', d:'El App ID va en los datos de abajo. El App Secret pásamelo aparte, nunca en el chat ni en el frontend.' },
+  { id:'f2', title:'2. App «sinapsa» — Configuración básica', goal:'App 978978551177929, en desarrollo, ligada al portafolio Sinapsa.', steps:[
+    { done:true, t:'App tipo Business creada y ligada al portafolio', d:'', copy:[C('978978551177929','App ID')] },
+    { done:true, t:'Casos de uso: Messenger, WhatsApp e Instagram agregados', d:'' },
+    { t:'Corregir URL de privacidad', d:'<a href="'+APP+'/settings/basic/" target="_blank">Configuración → Básica</a>. Hoy dice sinapsa.app/terminos-condiciones (dominio ajeno).', copy:[C('https://sinapsahq.com/privacy','Privacy Policy URL')] },
+    { t:'Agregar URL de condiciones', d:'Está vacío.', copy:[C('https://sinapsahq.com/terms','Terms of Service URL')] },
+    { t:'Agregar eliminación de datos', d:'Elegir «URL de instrucciones».', copy:[C('https://sinapsahq.com/data-deletion','Data deletion URL')] },
+    { t:'Agregar dominio y correo', d:'Dominios de la app: agregar sinapsahq.com. Correo de contacto: hola@sinapsahq.com.', copy:[C('sinapsahq.com','Dominio'), C('hola@sinapsahq.com','Correo')] },
+    { t:'Categoría «Empresas y páginas»', d:'Hoy dice «Utilidad y productividad».' },
+    { t:'Rotar el App Secret', d:'Se pegó en un chat. Generar uno nuevo y pasármelo para producción.' },
   ]},
-  { id:'f3', title:'3. Instagram y webhook', goal:'Que Meta le avise a Sinapsa cada DM nuevo.', steps:[
-    { t:'Agregar el producto Messenger', d:'En la app → Add product → <b>Messenger</b> → Set up. Ahí está la sección "Instagram settings" (Messenger API for Instagram).' },
-    { t:'Conectar tu página con Instagram', d:'Instagram settings → Access tokens → Add or remove Pages → elige la página vinculada. Anota el Page ID y el Instagram User ID.' },
-    { t:'Configurar el webhook de Instagram', d:'Instagram settings → Webhooks → Add callback URL:', copy:[
-      C('https://api.sinapsahq.com/webhooks/meta/instagram','Callback URL') ],
-      note:'Verify token: el valor de META_WEBHOOK_VERIFY_TOKEN del servidor. Pídemelo y te lo saco.' },
-    { t:'Suscribir los campos del webhook', d:'Marca estos fields:', copy:[
-      C('messages'), C('messaging_postbacks'), C('messaging_seen'), C('message_reactions') ] },
-    { t:'Activar mensajes conectados', d:'En la app de Instagram → Configuración → Mensajes y respuestas a historias → Herramientas conectadas → <b>Permitir acceso a mensajes</b>.', note:'Sin esto el webhook no recibe nada aunque esté en verde.' },
-    { t:'Darte rol en la app para probar', d:'App roles → Roles → agrégate como Admin o Tester. En modo Desarrollo solo funcionan cuentas con rol.' },
+  { id:'f3', title:'3. Instagram — webhook y permisos', goal:'Que Meta avise a Sinapsa cada DM nuevo.', steps:[
+    { done:true, t:'Permisos del caso de uso agregados', d:'<a href="'+APP+'/use_cases/customize/API-Setup-with-Facebook-login/'+BID+'&use_case_enum=INSTAGRAM_BUSINESS" target="_blank">API de Instagram → Configuración con inicio de sesión con Facebook</a>' },
+    { done:true, t:'Configuración de login «Sinapsa Instagram (token de usuario)»', d:'', copy:[C('3189733611224451','Configuration ID')] },
+    { done:true, t:'Endpoint del webhook vivo en producción', d:'Probado con el verify token: responde 200.' },
+    { t:'Registrar el webhook de Instagram en Meta', d:'Casos de uso → Messenger → Personalizar → sección Instagram → Webhooks. El verify token está en tus credenciales («Meta webhook · verify token»).', copy:[C('https://api.sinapsahq.com/webhooks/meta/instagram','Callback URL')] },
+    { t:'Suscribir los campos', d:'', copy:[C('messages'), C('messaging_postbacks'), C('messaging_seen'), C('message_reactions')] },
+    { t:'Permitir acceso a mensajes en Instagram', d:'App de Instagram → Configuración → Mensajes y respuestas a historias → Herramientas conectadas → Permitir acceso a mensajes.', note:'Sin esto el webhook no recibe nada aunque esté en verde.' },
   ]},
-  { id:'f4', title:'4. Login para tus clientes', goal:'El popup "Conectar Instagram" que verán los usuarios de tus clientes.', steps:[
-    { t:'Agregar Facebook Login for Business', d:'Add product → <b>Facebook Login for Business</b> → Settings.', copy:[
-      C('https://app.sinapsahq.com/connect','Valid OAuth Redirect URI'), C('https://api.sinapsahq.com','Allowed domain') ] },
-    { t:'Crear una configuración de login', d:'Facebook Login for Business → Configurations → Create. Tipo "User access token" y marca los permisos de la fase 5. Anota el Configuration ID.' },
-    { t:'Avisarme para hacer el botón en Sinapsa', d:'Con App ID + Configuration ID armo "Conectar Instagram" en producción. Hoy solo existe la conexión manual en local.', note:'Hace falta este botón para grabar los videos de App Review.' },
+  { id:'f4', title:'4. Prueba de punta a punta', goal:'Un DM llega a la Bandeja y la respuesta se ve en Instagram.', steps:[
+    { done:true, t:'Botón «Conectar Instagram» en producción', d:'<a href="https://app.sinapsahq.com/integraciones/instagram" target="_blank">app.sinapsahq.com/integraciones/instagram</a>' },
+    { t:'Conectar @elephant.28204302', d:'Pulsar Conectar Instagram y aceptar todo en el popup. Avísame y reviso el canal en el servidor.' },
+    { t:'Recibir un DM', d:'Desde otra cuenta mandarle un DM; tiene que aparecer en la <a href="https://app.sinapsahq.com/bandeja" target="_blank">Bandeja</a>.' },
+    { t:'Responder desde Sinapsa', d:'La respuesta tiene que verse en Instagram.' },
   ]},
-  { id:'f5', title:'5. App Review', goal:'Pasar los permisos a Advanced access para usar cuentas de cualquier cliente.', steps:[
-    { t:'Pedir los permisos', d:'App Review → Permissions and Features → Request advanced access:', copy:[
-      C('instagram_basic'), C('instagram_manage_messages'), C('pages_show_list'),
-      C('pages_messaging'), C('pages_manage_metadata'), C('business_management') ] },
-    { t:'Escribir el uso de cada permiso', d:'Ej: "Sinapsa permite a negocios responder los DM de su Instagram desde su bandeja y su API. Usamos instagram_manage_messages para recibir y enviar mensajes en nombre de la cuenta que el negocio conecta."' },
-    { t:'Grabar un video por permiso', d:'Mostrar: login en Sinapsa → Conectar Instagram → aceptar permisos → llega un DM a la bandeja → responderlo desde Sinapsa → se ve en Instagram.' },
-    { t:'Dejar usuario de prueba para el revisor', d:'Crea un login de prueba en sinapsahq.com y ponlo en las instrucciones del envío.' },
-    { t:'Solicitar Tech Provider', d:'App Dashboard → <b>Access verification</b> (requiere empresa verificada).' },
-    { t:'Pasar la app a modo Live', d:'Arriba en el dashboard: App Mode → Live, cuando todo esté aprobado.' },
+  { id:'f5', title:'5. App Review', goal:'Acceso avanzado para conectar cuentas de cualquier cliente.', steps:[
+    { t:'Grabar el screencast', d:'Login en Sinapsa → Conectar Instagram → aceptar permisos → DM entrante en la Bandeja → responder → se ve en Instagram.' },
+    { t:'Pedir acceso avanzado', d:'<a href="'+APP+'/app-review/permissions/" target="_blank">Revisión de la app → Permisos</a>', copy:[C('instagram_basic'), C('instagram_manage_messages'), C('pages_show_list'), C('pages_read_engagement'), C('pages_manage_metadata'), C('business_management')] },
+    { t:'Explicar el uso de cada permiso', d:'Ej: «Sinapsa permite a negocios responder los DM de su Instagram desde su bandeja y su API. Usamos instagram_manage_messages para recibir y enviar mensajes en nombre de la cuenta que el negocio conecta.»' },
+    { t:'Usuario de prueba para el revisor', d:'Crear un login de prueba en sinapsahq.com y ponerlo en las instrucciones del envío.' },
+    { t:'Publicar la app (modo Live)', d:'Cuando todo esté aprobado.' },
   ]},
 ];
 
-const LS = 'sinapsa-meta-setup';
-const state = JSON.parse(localStorage.getItem(LS) || '{"done":{},"f":{}}');
+const LS = 'sinapsa-ig-setup-v2';
+const state = JSON.parse(localStorage.getItem(LS) || '{"done":{},"f":{"bm":"1236883484945605","app":"978978551177929","cfg":"3189733611224451"}}');
 const save = () => localStorage.setItem(LS, JSON.stringify(state));
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -158,8 +155,8 @@ function render(){
       <summary><div><h2>${p.title}</h2><div class="goal">${p.goal}</div></div><div class="count"></div></summary>
       <div class="body"><ol>${p.steps.map((s, i) => {
         const k = p.id + '.' + i;
-        return `<li class="${state.done[k] ? 'checked' : ''}">
-          <input type="checkbox" data-k="${k}" ${state.done[k] ? 'checked' : ''} aria-label="${esc(s.t)}">
+        return `<li class="${isDone(p.steps[i], k) ? 'checked' : ''}">
+          <input type="checkbox" data-k="${k}" ${isDone(s, k) ? 'checked' : ''} aria-label="${esc(s.t)}">
           <div><div class="t">${s.t}</div><div class="d">${s.d}</div>
           ${s.copy ? `<div class="kv">${s.copy.map(copyBtn).join('')}</div>` : ''}
           ${s.note ? `<div class="note">${s.note}</div>` : ''}</div></li>`;
@@ -168,15 +165,17 @@ function render(){
   update();
 }
 
+const isDone = (st, k) => k in state.done ? state.done[k] : !!st.done;
+
 function firstOpen(){
-  const i = PHASES.findIndex(p => p.steps.some((_, j) => !state.done[p.id + '.' + j]));
+  const i = PHASES.findIndex(p => p.steps.some((st, j) => !isDone(st, p.id + '.' + j)));
   return i === -1 ? 0 : i;
 }
 
 function update(){
   let total = 0, done = 0;
   PHASES.forEach(p => {
-    const n = p.steps.length, d = p.steps.filter((_, j) => state.done[p.id + '.' + j]).length;
+    const n = p.steps.length, d = p.steps.filter((st, j) => isDone(st, p.id + '.' + j)).length;
     total += n; done += d;
     const el = document.querySelector(`[data-p="${p.id}"] .count`);
     el.textContent = d === n ? 'Lista' : `${d} / ${n}`;

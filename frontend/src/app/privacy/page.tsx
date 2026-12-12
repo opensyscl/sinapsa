@@ -14,8 +14,8 @@ export default function PrivacyPage() {
           cómo los protegemos.
         </p>
         <p>
-          El responsable del tratamiento es <strong>{COMPANY.name}</strong> (RUT {COMPANY.rut}), con domicilio en{" "}
-          {COMPANY.address}, empresa que desarrolla y opera Sinapsa.
+          El responsable del tratamiento es <strong>{COMPANY.name}</strong> ({COMPANY.location}), titular de Sinapsa,
+          que la desarrolla y opera con ese nombre comercial.
         </p>
       </section>
 

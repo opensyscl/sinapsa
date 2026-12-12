@@ -14,7 +14,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const hasHydrated = useAuth.persist?.hasHydrated?.() ?? true;
 
   useEffect(() => {
-    if (hasHydrated && !token) {
+    // Al hidratar, React pinta con el estado del servidor (token null) aunque localStorage
+    // ya tenga sesión: se decide con el estado real del store, no con el del render
+    if (hasHydrated && !useAuth.getState().token) {
       // Volver a esta misma página después de entrar
       const here = window.location.pathname + window.location.search;
       router.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);

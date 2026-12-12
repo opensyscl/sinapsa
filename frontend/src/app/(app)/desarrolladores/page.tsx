@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -224,7 +225,10 @@ export default function DevelopersPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Desarrolladores</h1>
           <p className="text-sm text-muted-foreground">
-            Tokens API, webhooks salientes y documentación.
+            Tokens API, webhooks salientes y documentación.{" "}
+            <Link href="/docs/integracion-instagram" className="text-foreground underline underline-offset-2">
+              Guía: integrar Instagram en tu app
+            </Link>
           </p>
         </div>
         {tab === "tokens" ? (

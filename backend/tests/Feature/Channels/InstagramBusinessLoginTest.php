@@ -3,6 +3,7 @@
 namespace Tests\Feature\Channels;
 
 use App\Connect\ConnectSessionTokenService;
+use App\Models\ApiToken;
 use App\Models\Channel;
 use App\Models\ConnectSession;
 use App\Models\Workspace;
@@ -138,5 +139,37 @@ class InstagramBusinessLoginTest extends TestCase
         $channel->refresh();
         $this->assertSame('new-tok', $channel->getAccessToken());
         $this->assertTrue($channel->token_expires_at->isAfter(now()->addDays(59)));
+    }
+
+    public function test_api_key_lists_connected_channels_of_an_end_user(): void
+    {
+        $this->fakeInstagram();
+        [$workspace, , $jwt] = $this->connectSession();
+        $this->get('/api/oauth/instagram/callback?code=abc&state=' . $jwt);
+
+        $other = Workspace::create(['slug' => 'cliente-b', 'name' => 'Cliente B', 'status' => 'active']);
+        $key = ApiToken::issue($workspace->id, 'test', ['channels:read'])['plain'];
+
+        $this->withToken($key)->getJson('/api/v1/channels?end_user_id=u-123')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.external_id', '17841400000000001')
+            ->assertJsonPath('data.0.config.connected_via', 'instagram_login');
+
+        $this->withToken($key)->getJson('/api/v1/channels?end_user_id=otro')->assertJsonCount(0, 'data');
+
+        $otherKey = ApiToken::issue($other->id, 'test', ['channels:read'])['plain'];
+        $this->app['auth']->forgetGuards();
+        $this->withToken($otherKey)->getJson('/api/v1/channels')->assertJsonCount(0, 'data');
+        $channelId = Channel::withoutGlobalScopes()->value('id');
+        $this->withToken($otherKey)->getJson("/api/v1/channels/{$channelId}")->assertNotFound();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($key)->getJson("/api/v1/channels/{$channelId}")
+            ->assertOk()
+            ->assertJsonPath('channel.id', $channelId);
+
+        $noScope = ApiToken::issue($workspace->id, 'test', ['messages:write'])['plain'];
+        $this->app['auth']->forgetGuards();
+        $this->withToken($noScope)->getJson('/api/v1/channels')->assertForbidden();
     }
 }

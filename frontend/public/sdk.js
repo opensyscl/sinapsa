@@ -3,7 +3,7 @@
  *
  * Embed este script en la app de tu cliente SaaS:
  *
- *   <script src="https://app.sinapsa.app/sdk.js"></script>
+ *   <script src="https://app.sinapsahq.com/sdk.js"></script>
  *
  * Tu backend debe llamar a `POST /api/v1/connect-sessions` con su sk_live_ y
  * pasar el `session_token` resultante al frontend. NUNCA expongas el sk_live_
@@ -74,7 +74,8 @@
     };
 
     function onMessage(ev) {
-      // En producción restringir ev.origin === ORIGIN
+      // Solo aceptamos mensajes de la Hosted Connect Page de Sinapsa
+      if (ev.origin !== ORIGIN) return;
       if (!ev.data || typeof ev.data.type !== "string") return;
       if (ev.data.type === "sinapsa:connected") {
         settle("connected", ev.data.data);

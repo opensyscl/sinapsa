@@ -5,6 +5,13 @@ import { Card } from "@/components/ui/Card";
 
 const DOCS = [
   {
+    slug: "integracion-instagram",
+    title: "Integrar Instagram en tu app",
+    description:
+      "Conecta las cuentas de Instagram de tus usuarios desde tu app, recibe sus mensajes directos por webhook y respóndelos por API.",
+    minutes: 12,
+  },
+  {
     slug: "meta-setup",
     title: "Manual Meta para Sinapsa",
     description:

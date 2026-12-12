@@ -279,7 +279,11 @@ function ConnectInner() {
       }
       setStep("done");
       notifyAndClose(
-        { type: "sinapsa:connected", data: data.channel },
+        // Mismo contrato que el flujo de Instagram/Google: type, channel_id y label
+        {
+          type: "sinapsa:connected",
+          data: { ...data.channel, channel_id: data.channel.id, label: data.channel.display_name },
+        },
         info.session.return_url,
       );
     } catch (e) {

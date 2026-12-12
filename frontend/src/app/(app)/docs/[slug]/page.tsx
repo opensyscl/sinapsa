@@ -6,12 +6,23 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, Book01Icon } from "@hugeicons/core-free-icons";
 import { MarkdownView } from "@/components/docs/MarkdownView";
 
+// `content/docs/` va dentro del frontend y se incluye en el build; `docs/` del repo solo existe en local
 const DOC_INDEX: Record<string, { file: string; title: string }> = {
+  "integracion-instagram": {
+    file: "integracion-instagram.md",
+    title: "Integrar Instagram en tu app",
+  },
   "meta-setup": {
     file: "META_SETUP.md",
     title: "Manual Meta para Sinapsa",
   },
 };
+
+const DOC_DIRS = ["content/docs", "../docs"];
+
+export function generateStaticParams() {
+  return Object.keys(DOC_INDEX).map((slug) => ({ slug }));
+}
 
 /**
  * Renderiza un manual MD desde el directorio `docs/` del repo.
@@ -28,15 +39,13 @@ export default async function DocPage({
     notFound();
   }
 
-  // process.cwd() en next dev/build = directorio frontend.
-  // El docs/ vive un nivel arriba, en la raíz del repo.
-  const filePath = path.resolve(process.cwd(), "..", "docs", meta.file);
+  // process.cwd() en next dev/build = directorio frontend
   let source = "";
-  try {
-    source = await fs.readFile(filePath, "utf-8");
-  } catch {
-    notFound();
+  for (const dir of DOC_DIRS) {
+    source = await fs.readFile(path.resolve(process.cwd(), dir, meta.file), "utf-8").catch(() => "");
+    if (source) break;
   }
+  if (!source) notFound();
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-10">

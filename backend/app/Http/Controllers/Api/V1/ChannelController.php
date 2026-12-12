@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Channels\Enums\ChannelType;
 use App\Channels\WhatsAppCloud\Services\MetaEmbeddedSignupService;
 use App\Channels\WhatsAppCloud\Services\WhatsAppTemplateSyncService;
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ChannelResource;
 use App\Http\Resources\WaTemplateResource;
@@ -19,7 +20,9 @@ class ChannelController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $channels = Channel::query()
+        // Con API key el WorkspaceScope no aplica (otro guard): filtramos explícito
+        $channels = Channel::withoutGlobalScopes()
+            ->where('workspace_id', $request->user()->workspace_id)
             ->withCount('templates')
             ->when($request->query('end_user_id'), fn ($q, $id) => $q->where('end_user_id', $id))
             ->orderByDesc('created_at')
@@ -30,8 +33,12 @@ class ChannelController extends Controller
         ]);
     }
 
-    public function show(Channel $channel): JsonResponse
+    public function show(Request $request, Channel $channel): JsonResponse
     {
+        if ($channel->workspace_id !== $request->user()->workspace_id) {
+            throw ApiException::permission('not_found', 'Channel not found in this workspace.');
+        }
+
         $channel->loadCount(['templates', 'conversations']);
 
         return response()->json([

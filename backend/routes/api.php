@@ -62,12 +62,10 @@ Route::middleware('auth:sanctum')->prefix('v1')->name('v1.')->group(function () 
 
     // Channels
     Route::prefix('channels')->name('channels.')->group(function () {
-        Route::get('/', [ChannelController::class, 'index'])->name('index');
         Route::post('whatsapp/connect', [ChannelController::class, 'connectWhatsApp'])->name('whatsapp.connect');
         Route::post('whatsapp/connect-manual', [ChannelController::class, 'connectWhatsAppManual'])->name('whatsapp.connect_manual');
         Route::post('instagram/connect-manual', [ChannelController::class, 'connectInstagramManual'])->name('instagram.connect_manual');
         Route::post('messenger/connect-manual', [ChannelController::class, 'connectMessengerManual'])->name('messenger.connect_manual');
-        Route::get('{channel}', [ChannelController::class, 'show'])->name('show');
         Route::post('{channel}/disconnect', [ChannelController::class, 'disconnect'])->name('disconnect');
         Route::get('{channel}/templates', [ChannelController::class, 'templates'])->name('templates');
         Route::post('{channel}/templates/sync', [ChannelController::class, 'syncTemplates'])->name('templates.sync');
@@ -186,6 +184,14 @@ Route::middleware(['auth:api-token,sanctum', 'log.api', 'idempotency'])->prefix(
     Route::post('connect-sessions', [ConnectSessionController::class, 'store'])
         ->middleware('scope:channels:write')
         ->name('connect_sessions.store');
+
+    // Cuentas conectadas (?end_user_id= para las de un usuario final)
+    Route::get('channels', [ChannelController::class, 'index'])
+        ->middleware('scope:channels:read')
+        ->name('channels.index');
+    Route::get('channels/{channel}', [ChannelController::class, 'show'])
+        ->middleware('scope:channels:read')
+        ->name('channels.show');
 });
 
 /*

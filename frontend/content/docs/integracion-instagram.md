@@ -1,0 +1,300 @@
+# Integrar Instagram en tu app con Sinapsa
+
+Con esta guía tu app deja que sus usuarios conecten su cuenta de Instagram y, desde tu backend, recibe sus mensajes directos y los responde. Meta, los permisos y los tokens los maneja Sinapsa: tú solo hablas con la API de Sinapsa.
+
+**Resumen del flujo**
+
+1. Tu backend crea una **sesión de conexión** con tu clave `sk_live_…`.
+2. Tu frontend abre la ventana de Sinapsa con el SDK. El usuario entra con Instagram (o con Facebook) y acepta los permisos.
+3. Sinapsa te devuelve el `channel_id` de la cuenta conectada.
+4. Cuando alguien le escribe a esa cuenta, Sinapsa llama a tu **webhook** con el evento `message.received`.
+5. Respondes con `POST /api/v1/messages`.
+
+| Dato | Valor |
+|---|---|
+| API | `https://api.sinapsahq.com` |
+| Ventana de conexión y SDK | `https://app.sinapsahq.com/sdk.js` |
+| Autenticación | `Authorization: Bearer sk_live_…` |
+| Formato | JSON en peticiones y respuestas |
+
+## 1. Antes de empezar
+
+En el panel de Sinapsa, **API y webhooks**:
+
+1. **Crea una clave de API** con estos permisos (scopes):
+   - `channels:write`: crear sesiones de conexión.
+   - `channels:read`: listar las cuentas conectadas.
+   - `messages:write` y `messages:read`: enviar y leer mensajes.
+2. **Crea un webhook** con la URL de tu backend que recibirá los eventos (por ejemplo `https://tuapp.com/webhooks/sinapsa`) y los eventos `message.*`. Guarda el **secreto** que te muestra: lo usas para verificar la firma.
+
+> La clave `sk_live_…` va solo en tu backend. Nunca la pongas en el navegador ni en una app móvil.
+
+**Qué necesita tu usuario:** una cuenta de Instagram **profesional** (empresa o creador). Con "Continuar con Instagram" no necesita página de Facebook. Con "Continuar con Facebook" la cuenta tiene que estar vinculada a una página.
+
+## 2. Crear la sesión de conexión (backend)
+
+```bash
+curl -X POST https://api.sinapsahq.com/api/v1/connect-sessions \
+  -H "Authorization: Bearer sk_live_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 5f0c1a2e-conectar-user-42" \
+  -d '{
+    "allowed_channel_types": ["instagram"],
+    "end_user_id": "user_42",
+    "display_label": "Conecta tu Instagram a TuApp",
+    "return_url": "https://tuapp.com/ajustes/instagram",
+    "client_metadata": { "plan": "pro" }
+  }'
+```
+
+| Campo | Para qué |
+|---|---|
+| `allowed_channel_types` | Qué puede conectar el usuario. Para Instagram: `["instagram"]`. |
+| `end_user_id` | El id del usuario **en tu sistema**. Queda guardado en la cuenta conectada y te sirve para filtrar después. |
+| `display_label` | Texto que ve el usuario en la ventana de conexión. |
+| `return_url` | A dónde volver si el navegador bloqueó la ventana emergente y la conexión se hizo en la misma pestaña. |
+| `client_metadata` | Cualquier JSON tuyo; vuelve tal cual en la cuenta conectada. |
+
+Respuesta `201`:
+
+```json
+{
+  "session_token": "eyJhbGciOi...",
+  "hosted_url": "https://app.sinapsahq.com/connect?token=eyJhbGciOi...",
+  "expires_at": "2026-12-12T15:30:00+00:00",
+  "session": { "id": 18, "status": "pending", "allowed_channel_types": ["instagram"], "end_user_id": "user_42" }
+}
+```
+
+La sesión dura 15 minutos y sirve para **una** conexión: crea una nueva cada vez que el usuario pulse "Conectar".
+
+## 3. Abrir la ventana de conexión (frontend)
+
+Carga el SDK y llama a `Sinapsa.connect` con el `session_token` que te dio tu backend:
+
+```html
+<script src="https://app.sinapsahq.com/sdk.js"></script>
+<button id="conectar">Conectar Instagram</button>
+
+<script>
+  document.getElementById("conectar").addEventListener("click", async () => {
+    // Tu endpoint, que llama a POST /api/v1/connect-sessions
+    const { session_token } = await fetch("/api/instagram/connect-session", { method: "POST" })
+      .then((r) => r.json());
+
+    Sinapsa.connect({
+      sessionToken: session_token,
+      onSuccess: (data) => {
+        // data.channel_id → guárdalo junto a tu usuario
+        console.log("Conectada", data.channel_id, data.label);
+      },
+      onCancel: () => console.log("El usuario cerró la ventana"),
+      onError: (err) => console.error(err.message),
+    });
+  });
+</script>
+```
+
+En la ventana, el usuario elige:
+
+- **Continuar con Instagram**: entra con su usuario de Instagram. No necesita página de Facebook.
+- **Continuar con Facebook**: elige la página de Facebook vinculada a su Instagram.
+
+`onSuccess` recibe:
+
+```json
+{ "type": "instagram", "channel_id": 31, "label": "Instagram @tienda" }
+```
+
+**Sin ventana emergente.** Si prefieres redirigir en la misma pestaña, manda al usuario a `hosted_url`. Al terminar vuelve a tu `return_url` con estos parámetros:
+
+```
+https://tuapp.com/ajustes/instagram?sinapsa_status=connected&sinapsa_channel_id=31
+```
+
+`sinapsa_status` puede ser `connected`, `cancelled` o `error`.
+
+## 4. Consultar las cuentas conectadas
+
+Por si no guardaste el `channel_id`, o para mostrar el estado en tu app:
+
+```bash
+curl "https://api.sinapsahq.com/api/v1/channels?end_user_id=user_42" \
+  -H "Authorization: Bearer sk_live_xxx"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 31,
+      "type": "instagram",
+      "display_name": "Instagram @tienda",
+      "external_id": "17841400000000001",
+      "status": "connected",
+      "is_connected": true,
+      "end_user_id": "user_42",
+      "client_metadata": { "plan": "pro" },
+      "token_expires_at": "2027-02-10T12:00:00+00:00",
+      "config": { "connected_via": "instagram_login", "username": "tienda", "account_type": "BUSINESS" },
+      "created_at": "2026-12-12T15:21:43+00:00"
+    }
+  ]
+}
+```
+
+- `GET /api/v1/channels/{id}` devuelve una cuenta, con `stats` (conversaciones, mensajes recibidos y enviados).
+- `status`: `connected`, `error` (hay que reconectar) o `disconnected`.
+- `config.connected_via`: `instagram_login` (entró con Instagram) o `facebook_login_for_business` (entró con Facebook).
+- Los tokens de Instagram duran 60 días y **Sinapsa los renueva sola**. Si una renovación falla, la cuenta pasa a `error` y el usuario tiene que volver a conectar.
+
+## 5. Recibir mensajes (webhook)
+
+Cada mensaje directo nuevo llega a tu URL como `POST` con este cuerpo:
+
+```json
+{
+  "id": "evt_01JF3Q8V7Y2K6N0B5C4D3E2F1G",
+  "type": "message.received",
+  "workspace_id": 4,
+  "occurred_at": "2026-12-12T15:22:10+00:00",
+  "data": {
+    "channel": { "id": 31, "type": "instagram", "display_name": "Instagram @tienda" },
+    "contact": { "id": 905, "name": "Ana Pérez", "phone": null, "email": null, "avatar_url": null },
+    "conversation": { "id": 412, "external_thread_id": "1784...", "status": "open" },
+    "message": {
+      "id": 7781,
+      "direction": "inbound",
+      "type": "text",
+      "body": "Hola, ¿tienen envíos a Valparaíso?",
+      "media_url": null,
+      "created_at": "2026-12-12T15:22:09+00:00"
+    }
+  }
+}
+```
+
+Guarda `data.contact.id`: es a quién le respondes.
+
+**Eventos**
+
+| Evento | Cuándo |
+|---|---|
+| `message.received` | Llega un mensaje directo nuevo. |
+| `message.sent` | Instagram aceptó un mensaje tuyo. |
+| `message.delivered` / `message.read` | Se entregó o se leyó. |
+| `message.failed` | No se pudo enviar; el motivo viene en `message.error_code` y `message.error_message`. |
+
+**Encabezados**
+
+| Encabezado | Contenido |
+|---|---|
+| `X-Sinapsa-Signature` | `t=<timestamp>,v1=<firma>` |
+| `X-Sinapsa-Event` | El tipo de evento, por ejemplo `message.received`. |
+| `X-Sinapsa-Event-Id` | El mismo `id` del cuerpo. Úsalo para no procesar dos veces el mismo evento. |
+
+**Verificar la firma.** `v1` es un HMAC-SHA256, en hexadecimal, de `"{t}.{cuerpo crudo}"` con el secreto del webhook. Rechaza firmas con más de 5 minutos.
+
+```js
+import crypto from "node:crypto";
+import express from "express";
+
+const app = express();
+
+app.post("/webhooks/sinapsa", express.raw({ type: "application/json" }), (req, res) => {
+  const header = req.get("X-Sinapsa-Signature") ?? "";
+  const { t, v1 } = Object.fromEntries(header.split(",").map((p) => p.split("=")));
+  const expected = crypto
+    .createHmac("sha256", process.env.SINAPSA_WEBHOOK_SECRET)
+    .update(`${t}.${req.body}`)
+    .digest("hex");
+
+  const fresh = Math.abs(Date.now() / 1000 - Number(t)) < 300;
+  const valid = v1?.length === expected.length && crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected));
+  if (!fresh || !valid) return res.sendStatus(400);
+
+  const event = JSON.parse(req.body);
+  if (event.type === "message.received") {
+    // encola tu lógica y responde rápido
+  }
+  res.sendStatus(200);
+});
+```
+
+```php
+$raw = file_get_contents('php://input');
+parse_str(str_replace(',', '&', $_SERVER['HTTP_X_SINAPSA_SIGNATURE'] ?? ''), $sig);
+$expected = hash_hmac('sha256', "{$sig['t']}.{$raw}", getenv('SINAPSA_WEBHOOK_SECRET'));
+
+if (abs(time() - (int) $sig['t']) > 300 || ! hash_equals($expected, $sig['v1'] ?? '')) {
+    http_response_code(400);
+    exit;
+}
+$event = json_decode($raw, true);
+```
+
+Responde `2xx` en menos de 10 segundos. Si no, Sinapsa reintenta. En el panel, en **API y webhooks**, ves cada entrega y puedes reenviarla.
+
+## 6. Responder
+
+```bash
+curl -X POST https://api.sinapsahq.com/api/v1/messages \
+  -H "Authorization: Bearer sk_live_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 0c7e-respuesta-7781" \
+  -d '{
+    "channel_id": 31,
+    "to": { "contact_id": 905 },
+    "type": "text",
+    "text": { "body": "¡Hola Ana! Sí, enviamos a todo Chile." }
+  }'
+```
+
+Respuesta `202`: el mensaje queda en cola y el resultado te llega por webhook (`message.sent` o `message.failed`).
+
+```json
+{ "id": 7782, "object": "message", "status": "queued", "channel_id": 31, "contact_id": 905, "type": "text", "body": "¡Hola Ana! Sí, enviamos a todo Chile." }
+```
+
+**Tipos que acepta Instagram**
+
+| `type` | Cuerpo |
+|---|---|
+| `text` | `"text": { "body": "..." }` (hasta 1000 caracteres en Instagram) |
+| `image` | `"image": { "link": "https://.../foto.jpg" }` |
+| `video` | `"video": { "link": "https://.../video.mp4" }` |
+
+**Reglas de Instagram**
+
+- Solo puedes responder a alguien que te escribió en las **últimas 24 horas**. Fuera de esa ventana la API responde `400` con `outside_24h_window`. Instagram no tiene plantillas como WhatsApp.
+- No puedes escribirle primero a alguien: la conversación siempre la empieza el cliente.
+
+Para leer el historial: `GET /api/v1/messages?conversation_id=412` (también filtra por `contact_id`, `direction` y `status`; se pagina con `meta.next_cursor`).
+
+## 7. Errores
+
+Todos los errores tienen la misma forma:
+
+```json
+{ "error": { "type": "invalid_request_error", "code": "outside_24h_window", "message": "Outside 24h customer service window — send a template instead.", "param": "type" } }
+```
+
+| HTTP | `code` | Qué hacer |
+|---|---|---|
+| 401 | `unauthenticated` | Revisa la clave `sk_live_…`. |
+| 403 | `missing_scope` | A la clave le falta un permiso; crea otra con el scope indicado. |
+| 403 | `channel_type_not_allowed` | La sesión no incluía `instagram` en `allowed_channel_types`. |
+| 400 | `channel_not_found` / `contact_not_found` | El id no existe o es de otra cuenta tuya. |
+| 400 | `outside_24h_window` | Espera a que el cliente vuelva a escribir. |
+
+**Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
+
+## 8. Lista para salir a producción
+
+- [ ] Clave `sk_live_…` solo en el backend, con los scopes justos.
+- [ ] Webhook con la firma verificada y deduplicación por `X-Sinapsa-Event-Id`.
+- [ ] `channel_id` guardado junto a tu usuario (o `end_user_id` en cada sesión).
+- [ ] Manejo de `status: "error"`: mostrar "Reconectar Instagram" y crear una sesión nueva.
+- [ ] Respuestas dentro de la ventana de 24 horas.
+
+**Próximamente:** comentarios de publicaciones (leer, responder y ocultar) y menciones. Se van a sumar como eventos nuevos sin cambiar nada de lo anterior.

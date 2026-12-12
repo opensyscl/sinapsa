@@ -22,6 +22,8 @@ export function notifyAndClose(payload: ConnectResult, returnUrl: string | null)
   if (returnUrl) {
     const u = new URL(returnUrl);
     u.searchParams.set("sinapsa_status", payload.type.replace("sinapsa:", ""));
+    const channelId = (payload.data as { channel_id?: number } | undefined)?.channel_id;
+    if (channelId) u.searchParams.set("sinapsa_channel_id", String(channelId));
     window.location.replace(u.toString());
   }
 }

@@ -32,8 +32,8 @@ if (!KEY) {
   process.exit(1);
 }
 
-// Lo que Web X ofrece a sus usuarios. Solo Google Calendar está listo en Sinapsa.
-const CONNECTABLE = ["google_calendar"];
+// Lo que Web X ofrece a sus usuarios y ya está listo en Sinapsa
+const CONNECTABLE = ["google_calendar", "instagram"];
 
 async function sinapsa(method, path, body) {
   const res = await fetch(`${API}/api/v1${path}`, {
@@ -77,6 +77,12 @@ async function ownIntegration(id, user) {
   return r.status === 200 && r.data.end_user_id === user;
 }
 
+// Lo mismo para las cuentas de Instagram
+async function ownChannel(id, user) {
+  const r = await sinapsa("GET", `/channels/${id}`);
+  return r.status === 200 && r.data.channel?.end_user_id === user;
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   try {
@@ -112,6 +118,32 @@ createServer(async (req, res) => {
       const path = `/integrations?end_user_id=${encodeURIComponent(user)}`;
       const r = await sinapsa("GET", path);
       return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+    }
+
+    // 3) Cuentas de Instagram de ESTE usuario
+    if (req.method === "GET" && url.pathname === "/api/channels") {
+      const path = `/channels?end_user_id=${encodeURIComponent(user)}`;
+      const r = await sinapsa("GET", path);
+      return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+    }
+
+    // 4) Mensajes de una cuenta: leer y responder
+    const mc = url.pathname.match(/^\/api\/channels\/(\d+)\/messages$/);
+    if (mc) {
+      const id = mc[1];
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+
+      if (req.method === "GET") {
+        const path = `/messages?channel_id=${id}&limit=100`;
+        const r = await sinapsa("GET", path);
+        return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+      }
+      if (req.method === "POST") {
+        const { contact_id, text } = await readJson(req);
+        const body = { channel_id: Number(id), to: { contact_id: Number(contact_id) }, type: "text", text: { body: String(text ?? "").slice(0, 1000) } };
+        const r = await sinapsa("POST", "/messages", body);
+        return sendCall(res, { method: "POST", path: "/api/v1/messages", body }, r);
+      }
     }
 
     const m = url.pathname.match(/^\/api\/integrations\/(\d+)(?:\/(availability|events)(?:\/([\w-]+))?)?$/);

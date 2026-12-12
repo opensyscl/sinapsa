@@ -100,6 +100,9 @@ class PublicMessageController extends Controller
             ->orderByDesc('created_at')
             ->orderByDesc('id');
 
+        if ($channelId = $request->integer('channel_id')) {
+            $q->where('channel_id', $channelId);
+        }
         if ($cid = $request->integer('conversation_id')) {
             $q->where('conversation_id', $cid);
         }
@@ -114,7 +117,7 @@ class PublicMessageController extends Controller
         }
 
         $limit = min((int) $request->integer('limit', 50), 200);
-        $messages = $q->cursorPaginate($limit);
+        $messages = $q->with('contact')->cursorPaginate($limit);
 
         return response()->json([
             'data' => collect($messages->items())->map(fn ($m) => $this->messageShape($m))->all(),
@@ -297,6 +300,12 @@ class PublicMessageController extends Controller
             'conversation_id' => $m->conversation_id,
             'channel_id' => $m->channel_id,
             'contact_id' => $m->contact_id,
+            // Para mostrar el remitente sin otra llamada (Instagram no trae teléfono)
+            'contact' => $m->relationLoaded('contact') && $m->contact ? [
+                'id' => $m->contact->id,
+                'name' => $m->contact->name,
+                'avatar_url' => $m->contact->avatar_url,
+            ] : null,
             'direction' => $m->direction,
             'status' => $m->status,
             'type' => $m->type,

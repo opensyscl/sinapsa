@@ -143,6 +143,21 @@
       .under .detail .acts { display: flex; gap: 8px; }
       .under .detail .acts button { color: #fff; background: #2a2c31; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; }
       .under pre { margin: 0; overflow: auto; background: #1b1c20; border-radius: 10px; padding: 12px; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+      /* Mensajes de Instagram */
+      .inbox { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 460px; overflow: hidden; }
+      .convs { border-right: 1px solid var(--line); overflow-y: auto; }
+      .conv { display: block; width: 100%; text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+      .conv:hover { background: var(--raised); }
+      .conv.on { background: var(--active); }
+      .conv b { display: block; font-weight: 500; }
+      .conv span { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .thread { display: flex; flex-direction: column; min-width: 0; }
+      .bubbles { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 520px; }
+      .bubble { max-width: 75%; padding: 8px 12px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); overflow-wrap: anywhere; }
+      .bubble.out { align-self: flex-end; background: var(--brand); color: #fff; border-color: var(--brand); }
+      .bubble small { display: block; font-size: 11px; opacity: .7; margin-top: 2px; }
+      .reply { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+      @media (max-width: 720px) { .inbox { grid-template-columns: 1fr; } .convs { border-right: 0; border-bottom: 1px solid var(--line); max-height: 200px; } }
     </style>
   </head>
   <body>
@@ -160,7 +175,7 @@
       <div class="welcome card">
         <div class="mark"><svg width="28" height="28"><use href="#i-mark" /></svg> Web X</div>
         <h1>La agenda de tu negocio, sincronizada con tu calendario</h1>
-        <p class="muted">Web X es una app de ejemplo. Por dentro usa <b>Sinapsa</b> para conectarse con Google Calendar, como lo haría tu propio producto.</p>
+        <p class="muted">Web X es una app de ejemplo. Por dentro usa <b>Sinapsa</b> para conectarse con Google Calendar e Instagram, como lo haría tu propio producto.</p>
         <form id="f-welcome">
           <div><label for="name">Tu nombre</label><input id="name" required maxlength="40" autocomplete="given-name" /></div>
           <button class="btn primary" style="justify-content: center">Entrar</button>
@@ -174,6 +189,7 @@
           <div class="mark"><svg width="28" height="28"><use href="#i-mark" /></svg> Web X</div>
           <nav class="tabs" aria-label="Secciones">
             <button data-tab="agenda">Agenda</button>
+            <button data-tab="mensajes">Mensajes</button>
             <button data-tab="integraciones">Integraciones</button>
           </nav>
           <div class="who">
@@ -206,6 +222,36 @@
             <button class="btn ghost" id="edit-choice">Cambiar selección</button>
           </div>
           <div class="rows" id="integrations"></div>
+        </section>
+
+        <!-- Mensajes de Instagram -->
+        <section id="t-mensajes" class="hidden">
+          <div class="title-row">
+            <div>
+              <h1>Mensajes</h1>
+              <p class="muted" style="margin: 0" id="msg-sub"></p>
+            </div>
+            <span class="muted small" id="msg-sync"></span>
+          </div>
+
+          <div id="msg-empty" class="card empty hidden">
+            <svg width="40" height="40"><use href="#i-cam" /></svg>
+            <h2>Conecta tu Instagram</h2>
+            <p class="muted">Los mensajes directos de tu cuenta llegan aquí y los respondes sin salir de Web X.</p>
+            <button class="btn primary" id="msg-connect">Conectar Instagram</button>
+          </div>
+
+          <div id="msg-main" class="card inbox hidden">
+            <div class="convs" id="convs"></div>
+            <div class="thread">
+              <div class="bubbles" id="bubbles"></div>
+              <form class="reply hidden" id="f-reply">
+                <input id="reply-text" required maxlength="1000" placeholder="Escribe una respuesta…" autocomplete="off" />
+                <button class="btn primary" id="reply-send">Enviar</button>
+              </form>
+              <div id="reply-msg" class="note bad hidden" style="margin: 0 12px 12px" role="status"></div>
+            </div>
+          </div>
         </section>
 
         <!-- Agenda -->
@@ -289,7 +335,7 @@
       const OPTIONS = [
         { id: "google_calendar", name: "Google Calendar", text: "Tus horas ocupadas y tus citas.", ico: "cal", ready: true },
         { id: "whatsapp", name: "WhatsApp", text: "Recordatorios de citas.", ico: "chat" },
-        { id: "instagram", name: "Instagram", text: "Reservas por mensaje directo.", ico: "cam" },
+        { id: "instagram", name: "Instagram", text: "Reservas por mensaje directo.", ico: "cam", ready: true },
         { id: "messenger", name: "Messenger", text: "Mensajes de tu página.", ico: "msg" },
         { id: "outlook", name: "Outlook Calendar", text: "Calendario de Microsoft.", ico: "cal" },
       ];
@@ -372,11 +418,13 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const current = choosing || !me.wants ? "elegir" : tab;
-        for (const t of ["elegir", "integraciones", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        for (const t of ["elegir", "integraciones", "mensajes", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        clearInterval(poll);
         document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === current));
         if (current === "elegir") renderOptions();
         if (current === "integraciones") renderIntegrations();
         if (current === "agenda") renderAgenda();
+        if (current === "mensajes") renderMessages();
       }
       document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; if (me.wants) choosing = false; show(); }));
 
@@ -387,7 +435,7 @@
         store.set(me);
         show();
       };
-      $("logout").onclick = () => { localStorage.removeItem("webx"); me = null; integrations = []; show(); };
+      $("logout").onclick = () => { localStorage.removeItem("webx"); me = null; integrations = []; channels = []; activeContact = null; show(); };
 
       // ---------- Elegir ----------
       function renderOptions() {
@@ -415,14 +463,33 @@
         const r = await api("GET", "/api/integrations");
         integrations = (r.data.data ?? []).filter((i) => i.status === "connected");
       }
+      let channels = [];
+      async function loadChannels() {
+        const r = await api("GET", "/api/channels");
+        channels = (r.data.data ?? []).filter((c) => c.type === "instagram" && c.status !== "disconnected");
+      }
+      const instagram = () => channels[0];
       const calendar = () => integrations.find((i) => i.products.includes("calendar"));
 
       async function renderIntegrations() {
         const box = $("integrations");
         box.innerHTML = `<p class="muted" style="padding: 16px 0">Cargando…</p>`;
-        await loadIntegrations();
+        await Promise.all([loadIntegrations(), loadChannels()]);
         box.innerHTML = me.wants.map((id) => {
           const o = OPTIONS.find((x) => x.id === id);
+          const ig = id === "instagram" ? instagram() : null;
+          if (ig) {
+            const via = ig.config?.connected_via === "instagram_login" ? "con Instagram" : "con Facebook";
+            return `<div class="irow">
+              ${icon(o.ico)}
+              <div class="grow">
+                <h2>${o.name}</h2>
+                <div class="small muted">${esc(ig.display_name)} · conectada ${via} el ${new Date(ig.created_at).toLocaleDateString("es")}</div>
+              </div>
+              <span class="state ${ig.status === "connected" ? "ok" : ""}">${ig.status === "connected" ? "Conectada" : "Con error: reconecta"}</span>
+              ${ig.status === "connected" ? `<button class="btn ghost" data-tab-go="mensajes">Ver mensajes</button>` : `<button class="btn primary" data-connect="instagram">Reconectar</button>`}
+            </div>`;
+          }
           const conn = id === "google_calendar" ? calendar() : null;
           return `<div class="irow">
             ${icon(o.ico)}
@@ -438,6 +505,8 @@
       $("integrations").onclick = async (e) => {
         const c = e.target.closest("[data-connect]");
         const off = e.target.closest("[data-off]");
+        const go = e.target.closest("[data-tab-go]");
+        if (go) { tab = go.dataset.tabGo; return show(); }
         if (c) connect([c.dataset.connect]);
         if (off && confirm("¿Desconectar Google Calendar? Web X dejará de ver tu agenda y Sinapsa revocará el permiso.")) {
           off.disabled = true;
@@ -450,10 +519,92 @@
       async function connect(types) {
         const r = await api("POST", "/api/connect-session", { types, name: me.name });
         if (!r.data.session_token) return alert(r.data.error?.message ?? "No se pudo iniciar la conexión");
-        const done = () => { tab = "agenda"; show(); };
+        const done = () => { tab = types.includes("instagram") ? "mensajes" : "agenda"; show(); };
         Sinapsa.connect({ sessionToken: r.data.session_token, onSuccess: done, onCancel: () => show(), onError: (err) => { alert(err?.message ?? "Error al conectar"); show(); } });
       }
       $("agenda-connect").onclick = () => connect(["google_calendar"]);
+      $("msg-connect").onclick = () => connect(["instagram"]);
+
+      // ---------- Mensajes ----------
+      // Web X no recibe webhooks en esta demo: pregunta a Sinapsa cada 5 s mientras la pestaña está abierta
+      let poll = null;
+      let messages = [];
+      let activeContact = null;
+
+      async function renderMessages() {
+        $("msg-sub").textContent = "Cargando…";
+        await loadChannels();
+        const ig = instagram();
+        $("msg-empty").classList.toggle("hidden", !!ig);
+        $("msg-main").classList.toggle("hidden", !ig);
+        if (!ig) { $("msg-sub").textContent = "Aún no conectas tu Instagram."; $("msg-sync").textContent = ""; return; }
+        $("msg-sub").textContent = `Mensajes directos de ${ig.display_name}. Solo puedes responder dentro de las 24 h desde el último mensaje del cliente.`;
+        await loadMessages();
+        poll = setInterval(loadMessages, 5000);
+      }
+
+      async function loadMessages() {
+        const ig = instagram();
+        if (!ig) return;
+        const r = await api("GET", `/api/channels/${ig.id}/messages`);
+        messages = (r.data.data ?? []).slice().reverse(); // de más viejo a más nuevo
+        $("msg-sync").textContent = `Actualizado ${hhmm(new Date())}`;
+        renderInbox();
+      }
+
+      const contactName = (m) => m.contact?.name || `Cliente #${m.contact_id}`;
+
+      function renderInbox() {
+        // Una conversación por contacto, la más reciente arriba
+        const byContact = new Map();
+        for (const m of messages) byContact.set(m.contact_id, m);
+        const convs = [...byContact.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        if (!activeContact && convs[0]) activeContact = convs[0].contact_id;
+
+        $("convs").innerHTML = convs.map((m) => `
+          <button class="conv ${m.contact_id === activeContact ? "on" : ""}" data-contact="${m.contact_id}">
+            <b>${esc(contactName(m))}</b>
+            <span>${m.direction === "outbound" ? "Tú: " : ""}${esc(m.body ?? "[adjunto]")}</span>
+          </button>`).join("") ||
+          `<p class="muted small" style="padding: 16px">Aún no hay mensajes. Escríbele a tu cuenta de Instagram desde otra cuenta y aparecerá aquí.</p>`;
+
+        const thread = messages.filter((m) => m.contact_id === activeContact);
+        $("bubbles").innerHTML = thread.map((m) => `
+          <div class="bubble ${m.direction === "outbound" ? "out" : ""}">
+            ${esc(m.body ?? "[adjunto]")}
+            <small>${hhmm(m.created_at)}${m.direction === "outbound" ? ` · ${m.status === "failed" ? "no se envió" : m.status === "queued" ? "enviando" : "enviado"}` : ""}</small>
+          </div>`).join("");
+        $("bubbles").scrollTop = $("bubbles").scrollHeight;
+        $("f-reply").classList.toggle("hidden", !activeContact);
+      }
+
+      $("convs").onclick = (e) => {
+        const b = e.target.closest("[data-contact]");
+        if (!b) return;
+        activeContact = Number(b.dataset.contact);
+        $("reply-msg").classList.add("hidden");
+        renderInbox();
+      };
+
+      $("f-reply").onsubmit = async (e) => {
+        e.preventDefault();
+        const text = $("reply-text").value.trim();
+        if (!text || !activeContact) return;
+        $("reply-send").disabled = true;
+        const r = await api("POST", `/api/channels/${instagram().id}/messages`, { contact_id: activeContact, text });
+        $("reply-send").disabled = false;
+        if (!r.ok) {
+          const outside = r.data.error?.code === "outside_24h_window";
+          $("reply-msg").textContent = outside
+            ? "Pasaron más de 24 h desde el último mensaje del cliente: Instagram no deja responder hasta que vuelva a escribir."
+            : r.data.error?.message ?? "No se pudo enviar";
+          $("reply-msg").classList.remove("hidden");
+          return;
+        }
+        $("reply-msg").classList.add("hidden");
+        $("reply-text").value = "";
+        await loadMessages();
+      };
 
       // ---------- Agenda ----------
       async function renderAgenda() {

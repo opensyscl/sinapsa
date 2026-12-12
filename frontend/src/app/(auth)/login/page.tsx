@@ -20,13 +20,19 @@ const schema = z.object({
 
 type FormData = z.output<typeof schema>;
 
+// Solo rutas internas: evita redirigir a otro dominio con ?next=//evil.com
+function nextPath() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const token = useAuth((s) => s.token);
   const login = useLogin();
 
   useEffect(() => {
-    if (token) router.replace("/dashboard");
+    if (token) router.replace(nextPath());
   }, [token, router]);
 
   const {
@@ -39,7 +45,7 @@ export default function LoginPage() {
     login.mutate(data, {
       onSuccess: () => {
         toast.success("Sesión iniciada");
-        router.replace("/dashboard");
+        router.replace(nextPath());
       },
       onError: (err) => {
         const e = err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };

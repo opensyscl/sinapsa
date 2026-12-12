@@ -15,7 +15,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (hasHydrated && !token) {
-      router.replace("/login");
+      // Volver a esta misma página después de entrar
+      const here = window.location.pathname + window.location.search;
+      router.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
     }
   }, [hasHydrated, token, router]);
 

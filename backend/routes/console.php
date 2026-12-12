@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Purga registros de API de más de 30 días
 Schedule::command('model:prune', ['--model' => [App\Models\ApiRequestLog::class]])->daily();
+
+// Tokens del inicio de sesión de Instagram (duran 60 días)
+Schedule::command('instagram:refresh-tokens')->daily();

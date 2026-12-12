@@ -7,6 +7,7 @@ use App\Channels\DTO\InboundParseResult;
 use App\Channels\DTO\NormalizedMessage;
 use App\Channels\DTO\SendResult;
 use App\Channels\Enums\ChannelType;
+use App\Channels\Instagram\Services\InstagramBusinessLoginService;
 use App\Channels\Support\MetaGraphClient;
 use App\Channels\Support\MetaSignatureVerifier;
 use App\Models\Channel;
@@ -28,10 +29,22 @@ class InstagramAdapter implements ChannelAdapter
 
     public function verifySignature(string $rawBody, ?string $signatureHeader): bool
     {
-        return $this->signatureVerifier->verify(
+        if ($this->signatureVerifier->verify(
             signatureHeader: $signatureHeader,
             rawBody: $rawBody,
             appSecret: (string) config('sinapsa.meta.app_secret', ''),
+        )) {
+            return true;
+        }
+
+        // Cuentas conectadas con inicio de sesión de Instagram: Meta firma con la clave
+        // de la app de Instagram, no con la de la app Meta.
+        $igSecret = (string) config('sinapsa.instagram_login.app_secret', '');
+
+        return $igSecret !== '' && $this->signatureVerifier->verify(
+            signatureHeader: $signatureHeader,
+            rawBody: $rawBody,
+            appSecret: $igSecret,
         );
     }
 
@@ -60,7 +73,11 @@ class InstagramAdapter implements ChannelAdapter
         }
 
         $body = $this->builder->build($message);
-        $response = $this->graph->withAccessToken($token)
+        // Inicio de sesión de Instagram → graph.instagram.com; con Facebook → graph.facebook.com
+        $graph = InstagramBusinessLoginService::usesInstagramLogin($channel)
+            ? app(InstagramBusinessLoginService::class)->graph()
+            : $this->graph;
+        $response = $graph->withAccessToken($token)
             ->post("/{$channel->external_id}/messages", $body);
 
         Log::info('meta.graph.send.instagram', [

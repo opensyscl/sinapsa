@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Channels\Enums\ChannelType;
+use App\Channels\Instagram\Services\InstagramBusinessLoginService;
 use App\Channels\Instagram\Services\InstagramLoginService;
 use App\Channels\WhatsAppCloud\Services\MetaEmbeddedSignupService;
 use App\Connect\ConnectSessionTokenService;
@@ -37,7 +38,7 @@ use Throwable;
  *  - GET /api/v1/connect-sessions/{token}/info
  *      Público (auth via JWT en path).
  *      Lo consume la Hosted Connect Page para mostrar la UI inicial.
- *      → { session: {...}, meta: {...}, google: { enabled } }
+ *      → { session: {...}, meta: {...}, google: { enabled }, instagram_login: { enabled } }
  *
  *  - POST /api/v1/connect-sessions/{token}/complete
  *      Público (auth via JWT en path).
@@ -100,7 +101,7 @@ class ConnectSessionController extends Controller
     /**
      * Endpoint público para la Hosted Connect Page.
      */
-    public function info(string $token, GoogleOAuthService $google): JsonResponse
+    public function info(string $token, GoogleOAuthService $google, InstagramBusinessLoginService $instagram): JsonResponse
     {
         $session = $this->resolveSession($token);
 
@@ -114,6 +115,9 @@ class ConnectSessionController extends Controller
             ],
             'google' => [
                 'enabled' => $google->isConfigured(),
+            ],
+            'instagram_login' => [
+                'enabled' => $instagram->isConfigured(),
             ],
         ]);
     }

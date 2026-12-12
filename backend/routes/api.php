@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\TemplateController;
 use App\Http\Controllers\Api\V1\WebhookEndpointController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Connect\GoogleConnectController;
+use App\Http\Controllers\Connect\InstagramConnectController;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
@@ -151,10 +152,13 @@ Route::prefix('v1/connect-sessions')->name('public.connect_sessions.')->group(fu
     Route::get('{token}/info', [ConnectSessionController::class, 'info'])->name('info');
     Route::post('{token}/complete', [ConnectSessionController::class, 'complete'])->name('complete');
     Route::get('{token}/google/authorize', [GoogleConnectController::class, 'authorizationUrl'])->name('google.authorize');
+    Route::get('{token}/instagram/authorize', [InstagramConnectController::class, 'authorizationUrl'])->name('instagram.authorize');
 });
 
 // OAuth callback de Google (redirect URI registrada en Google Cloud). Auth: `state` = JWT de la sesión.
 Route::get('oauth/google/callback', [GoogleConnectController::class, 'callback'])->name('oauth.google.callback');
+// OAuth callback de Instagram (URI de redirección del inicio de sesión de empresa de Instagram).
+Route::get('oauth/instagram/callback', [InstagramConnectController::class, 'callback'])->name('oauth.instagram.callback');
 
 /*
 |--------------------------------------------------------------------------

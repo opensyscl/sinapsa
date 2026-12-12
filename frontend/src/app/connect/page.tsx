@@ -37,6 +37,9 @@ type SessionInfo = {
   google: {
     enabled: boolean;
   };
+  instagram_login?: {
+    enabled: boolean;
+  };
 };
 
 const META_TYPES = ["whatsapp", "instagram", "messenger"];
@@ -104,7 +107,7 @@ function ConnectInner() {
       if (e.data.type === "sinapsa:connected") setStep("done");
       else setStep("idle");
       if (e.data.type === "sinapsa:error") {
-        setError((e.data.data as { message?: string })?.message ?? "No se pudo conectar Google.");
+        setError((e.data.data as { message?: string })?.message ?? "No se pudo conectar la cuenta.");
       }
       if (e.data.type !== "sinapsa:error") {
         notifyAndClose(e.data, info.session.return_url);
@@ -225,6 +228,32 @@ function ConnectInner() {
     }
   };
 
+  // Instagram con su propio login (sin página de Facebook): mismo patrón que Google,
+  // popup propio → /api/oauth/instagram/callback → /connect/done por BroadcastChannel.
+  const launchInstagramLogin = async () => {
+    if (!token || !info) return;
+    setStep("redirecting");
+    const popup = window.open("", "sinapsa-instagram", "width=520,height=720");
+    try {
+      const r = await fetch(`${API_URL}/api/v1/connect-sessions/${token}/instagram/authorize`, {
+        headers: { Accept: "application/json" },
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        throw new Error(data?.error?.message ?? "No se pudo iniciar la conexión con Instagram.");
+      }
+      if (popup) {
+        popup.location.href = data.url;
+      } else {
+        window.location.assign(data.url);
+      }
+    } catch (e) {
+      popup?.close();
+      setStep("idle");
+      setError(e instanceof Error ? e.message : "Error iniciando Instagram");
+    }
+  };
+
   const completeConnect = async (body: {
     channel_type: MetaKind;
     code?: string;
@@ -305,6 +334,7 @@ function ConnectInner() {
   const onlyGoogle = wantsGoogle && !wantsMeta;
   const onlyInstagram = metaKinds.length === 1 && metaKinds[0] === "instagram" && !wantsGoogle;
   const heroIcon = onlyGoogle ? GoogleIcon : onlyInstagram ? InstagramIcon : WhatsappIcon;
+  const igLogin = metaKinds.includes("instagram") && !!info.instagram_login?.enabled;
 
   return (
     <Card className="w-full max-w-md p-8">
@@ -361,19 +391,34 @@ function ConnectInner() {
       )}
 
       <div className="mt-6 flex flex-col gap-2">
+        {igLogin && (
+          <Button
+            onClick={launchInstagramLogin}
+            disabled={step !== "idle"}
+            variant="primary"
+            className="w-full"
+          >
+            <HugeiconsIcon icon={InstagramIcon} size={16} />
+            {step === "redirecting" ? "Abriendo Instagram…" : "Continuar con Instagram"}
+          </Button>
+        )}
         {metaKinds.map((kind, i) => (
           <Button
             key={kind}
             onClick={() => launchEmbeddedSignup(kind)}
             disabled={!metaReady(kind) || step !== "idle"}
-            variant={i === 0 ? "primary" : "outline"}
+            variant={i === 0 && !igLogin ? "primary" : "outline"}
             className="w-full"
           >
             {step === "popping" && "Esperando ventana de Meta…"}
             {step === "exchanging" && "Conectando…"}
             {step !== "popping" &&
               step !== "exchanging" &&
-              (metaKinds.length > 1 ? `Continuar con ${META_LABEL[kind]}` : "Continuar con Meta")}
+              (kind === "instagram" && igLogin
+                ? "Continuar con Facebook"
+                : metaKinds.length > 1
+                  ? `Continuar con ${META_LABEL[kind]}`
+                  : "Continuar con Meta")}
           </Button>
         ))}
         {wantsGoogle && (

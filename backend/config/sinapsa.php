@@ -22,6 +22,22 @@ return [
         'public_webhook_url' => env('META_PUBLIC_WEBHOOK_URL'),
     ],
 
+    // "API de Instagram con inicio de sesión con Instagram": el cliente entra con su usuario
+    // de Instagram, sin página de Facebook. Usa el ID y la clave de la app de Instagram que
+    // muestra el caso de uso (no los de la app Meta).
+    'instagram_login' => [
+        'app_id' => env('INSTAGRAM_APP_ID'),
+        'app_secret' => env('INSTAGRAM_APP_SECRET'),
+        'graph_url' => 'https://graph.instagram.com/' . env('META_GRAPH_VERSION', 'v22.0'),
+        // Debe coincidir EXACTO con la URI de redirección del inicio de sesión de empresa de Instagram.
+        'redirect_uri' => env('INSTAGRAM_REDIRECT_URI', env('APP_URL', 'http://localhost:48000') . '/api/oauth/instagram/callback'),
+        'scopes' => [
+            'instagram_business_basic',
+            'instagram_business_manage_messages',
+            'instagram_business_manage_comments',
+        ],
+    ],
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),

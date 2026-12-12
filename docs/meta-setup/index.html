@@ -47,6 +47,9 @@
   .note.info{background:var(--ok-bg);color:var(--ok)}
   .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:14px}
   label{font-size:13px;color:var(--muted);display:block}
+  table.perm{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+  table.perm th,table.perm td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+  table.perm th{color:var(--muted);font-weight:500}
   label input{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;font:14px ui-monospace,Menlo,monospace;color:var(--ink);background:var(--field)}
   label input:focus{outline:2px solid var(--ink);outline-offset:-1px;border-color:transparent}
   pre{background:var(--field);border:1px solid var(--rule);color:#d6d6de;border-radius:8px;padding:14px;margin:14px 0 0;overflow:auto;font:13px/1.6 ui-monospace,Menlo,monospace}
@@ -117,12 +120,14 @@ const PHASES = [
     { t:'Categoría «Empresas y páginas»', d:'Hoy dice «Utilidad y productividad».' },
     { t:'Rotar el App Secret', d:'Se pegó en un chat. Generar uno nuevo y pasármelo para producción.' },
   ]},
-  { id:'f3', title:'3. Instagram — webhook y permisos', goal:'Que Meta avise a Sinapsa cada DM nuevo.', steps:[
+  { id:'f3', title:'3. Instagram — webhook y permisos', goal:'DMs y comentarios: que Meta avise a Sinapsa de cada mensaje y comentario nuevo.', steps:[
+    { t:'Permisos recomendados (DMs + comentarios)', d:'<table class="perm"><tr><th>Permiso</th><th>Para qué</th><th>Cuándo</th></tr><tr><td><code>instagram_basic</code></td><td>Perfil y posts</td><td>Ahora</td></tr><tr><td><code>instagram_manage_messages</code></td><td>Recibir y enviar DMs</td><td>Ahora</td></tr><tr><td><code>instagram_manage_comments</code></td><td>Leer, responder, ocultar y borrar comentarios; menciones</td><td>Ahora</td></tr><tr><td><code>pages_show_list</code></td><td>Listar las páginas del que conecta</td><td>Ahora</td></tr><tr><td><code>pages_manage_metadata</code></td><td>Suscribir el webhook a la página</td><td>Ahora</td></tr><tr><td><code>pages_read_engagement</code></td><td>Meta lo exige junto a los anteriores</td><td>Ahora</td></tr><tr><td><code>business_management</code></td><td>Cuentas dentro de un portafolio comercial</td><td>Ahora</td></tr><tr><td><code>instagram_content_publishing</code></td><td>Publicar posts y reels</td><td>Después</td></tr><tr><td><code>instagram_manage_insights</code></td><td>Estadísticas</td><td>Después</td></tr></table>' },
     { done:true, t:'Permisos del caso de uso agregados', d:'<a href="'+APP+'/use_cases/customize/API-Setup-with-Facebook-login/'+BID+'&use_case_enum=INSTAGRAM_BUSINESS" target="_blank">API de Instagram → Configuración con inicio de sesión con Facebook</a>' },
     { done:true, t:'Configuración de login «Sinapsa Instagram (token de usuario)»', d:'', copy:[C('3189733611224451','Configuration ID')] },
+    { t:'Agregar instagram_manage_comments a esa configuración de login', d:'Inicio de sesión con Facebook para empresas → Configuraciones → «Sinapsa Instagram (token de usuario)» → Editar permisos. Si no, el popup no lo pide.', copy:[C('instagram_manage_comments')] },
     { done:true, t:'Endpoint del webhook vivo en producción', d:'Probado con el verify token: responde 200.' },
     { t:'Registrar el webhook de Instagram en Meta', d:'Casos de uso → Messenger → Personalizar → sección Instagram → Webhooks. El verify token está en tus credenciales («Meta webhook · verify token»).', copy:[C('https://api.sinapsahq.com/webhooks/meta/instagram','Callback URL')] },
-    { t:'Suscribir los campos', d:'', copy:[C('messages'), C('messaging_postbacks'), C('messaging_seen'), C('message_reactions')] },
+    { t:'Suscribir los campos', d:'DMs y comentarios:', copy:[C('messages'), C('messaging_postbacks'), C('messaging_seen'), C('message_reactions'), C('comments'), C('mentions')], note:'Los webhooks de comentarios suelen llegar solo con la app en modo Live. En desarrollo los leemos por API para probar y grabar el video.' },
     { t:'Permitir acceso a mensajes en Instagram', d:'App de Instagram → Configuración → Mensajes y respuestas a historias → Herramientas conectadas → Permitir acceso a mensajes.', note:'Sin esto el webhook no recibe nada aunque esté en verde.' },
   ]},
   { id:'f4', title:'4. Prueba de punta a punta', goal:'Un DM llega a la Bandeja y la respuesta se ve en Instagram.', steps:[
@@ -131,16 +136,22 @@ const PHASES = [
     { t:'Recibir un DM', d:'Desde otra cuenta mandarle un DM; tiene que aparecer en la <a href="https://app.sinapsahq.com/bandeja" target="_blank">Bandeja</a>.' },
     { t:'Responder desde Sinapsa', d:'La respuesta tiene que verse en Instagram.' },
   ]},
+  { id:'fc', title:'4b. Sinapsa — comentarios (me toca a mí)', goal:'Que Sinapsa reciba y gestione comentarios de Instagram como hoy hace con los DMs.', steps:[
+    { t:'Webhook comments y mentions', d:'Recibir comentarios nuevos y menciones, normalizados y reenviados a los webhooks del cliente.' },
+    { t:'Leer comentarios por API', d:'Listar posts y sus comentarios (sirve mientras la app esté en desarrollo).' },
+    { t:'Responder, ocultar y borrar', d:'Endpoints en la API de Sinapsa para cada acción.' },
+    { t:'Vista de comentarios en el panel', d:'Por post, con acciones rápidas. La usamos para grabar el video.' },
+  ]},
   { id:'f5', title:'5. App Review', goal:'Acceso avanzado para conectar cuentas de cualquier cliente.', steps:[
-    { t:'Grabar el screencast', d:'Login en Sinapsa → Conectar Instagram → aceptar permisos → DM entrante en la Bandeja → responder → se ve en Instagram.' },
-    { t:'Pedir acceso avanzado', d:'<a href="'+APP+'/app-review/permissions/" target="_blank">Revisión de la app → Permisos</a>', copy:[C('instagram_basic'), C('instagram_manage_messages'), C('pages_show_list'), C('pages_read_engagement'), C('pages_manage_metadata'), C('business_management')] },
+    { t:'Grabar el screencast', d:'Un video por permiso. DMs: conectar → DM entrante en la Bandeja → responder → se ve en Instagram. Comentarios: comentario en un post → aparece en Sinapsa → responder / ocultar / borrar → se ve en Instagram.' },
+    { t:'Pedir acceso avanzado', d:'<a href="'+APP+'/app-review/permissions/" target="_blank">Revisión de la app → Permisos</a>', copy:[C('instagram_basic'), C('instagram_manage_messages'), C('instagram_manage_comments'), C('pages_show_list'), C('pages_read_engagement'), C('pages_manage_metadata'), C('business_management')] },
     { t:'Explicar el uso de cada permiso', d:'Ej: «Sinapsa permite a negocios responder los DM de su Instagram desde su bandeja y su API. Usamos instagram_manage_messages para recibir y enviar mensajes en nombre de la cuenta que el negocio conecta.»' },
     { t:'Usuario de prueba para el revisor', d:'Crear un login de prueba en sinapsahq.com y ponerlo en las instrucciones del envío.' },
     { t:'Publicar la app (modo Live)', d:'Cuando todo esté aprobado.' },
   ]},
 ];
 
-const LS = 'sinapsa-ig-setup-v2';
+const LS = 'sinapsa-ig-setup-v3';
 const state = JSON.parse(localStorage.getItem(LS) || '{"done":{},"f":{"bm":"1236883484945605","app":"978978551177929","cfg":"3189733611224451"}}');
 const save = () => localStorage.setItem(LS, JSON.stringify(state));
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

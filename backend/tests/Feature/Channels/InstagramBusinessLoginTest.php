@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature\Channels;
+
+use App\Connect\ConnectSessionTokenService;
+use App\Models\Channel;
+use App\Models\ConnectSession;
+use App\Models\Workspace;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class InstagramBusinessLoginTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'sinapsa.instagram_login.app_id' => 'ig-app',
+            'sinapsa.instagram_login.app_secret' => 'ig-secret',
+            'sinapsa.instagram_login.redirect_uri' => 'https://api.test/api/oauth/instagram/callback',
+            'sinapsa.connect.hosted_url_base' => 'https://app.test',
+        ]);
+    }
+
+    private function connectSession(array $types = ['instagram']): array
+    {
+        $workspace = Workspace::create(['slug' => 'cliente-a', 'name' => 'Cliente A', 'status' => 'active']);
+        $session = ConnectSession::create([
+            'workspace_id' => $workspace->id,
+            'jti' => ConnectSessionTokenService::newJti(),
+            'allowed_channel_types' => $types,
+            'end_user_id' => 'u-123',
+            'status' => ConnectSession::STATUS_PENDING,
+            'expires_at' => now()->addMinutes(15),
+        ]);
+
+        return [$workspace, $session, app(ConnectSessionTokenService::class)->issue($session)];
+    }
+
+    private function fakeInstagram(): void
+    {
+        Http::fake([
+            'api.instagram.com/oauth/access_token' => Http::response(['access_token' => 'short-tok', 'user_id' => 111]),
+            'graph.instagram.com/access_token*' => Http::response(['access_token' => 'long-tok', 'expires_in' => 5184000]),
+            'graph.instagram.com/*/me/subscribed_apps*' => Http::response(['success' => true]),
+            'graph.instagram.com/*/me*' => Http::response(['user_id' => '17841400000000001', 'username' => 'tienda', 'account_type' => 'BUSINESS']),
+        ]);
+    }
+
+    public function test_info_says_if_instagram_login_is_enabled(): void
+    {
+        [, , $jwt] = $this->connectSession();
+
+        $this->getJson("/api/v1/connect-sessions/{$jwt}/info")
+            ->assertOk()
+            ->assertJsonPath('instagram_login.enabled', true);
+    }
+
+    public function test_authorize_returns_instagram_url_with_state(): void
+    {
+        [, , $jwt] = $this->connectSession();
+
+        $url = $this->getJson("/api/v1/connect-sessions/{$jwt}/instagram/authorize")
+            ->assertOk()
+            ->json('url');
+
+        $this->assertStringStartsWith('https://www.instagram.com/oauth/authorize?', $url);
+        parse_str(parse_url($url, PHP_URL_QUERY), $q);
+        $this->assertSame('ig-app', $q['client_id']);
+        $this->assertSame($jwt, $q['state']);
+        $this->assertStringContainsString('instagram_business_manage_comments', $q['scope']);
+    }
+
+    public function test_authorize_rejects_session_without_instagram(): void
+    {
+        [, , $jwt] = $this->connectSession(['whatsapp']);
+
+        $this->getJson("/api/v1/connect-sessions/{$jwt}/instagram/authorize")->assertForbidden();
+    }
+
+    public function test_callback_creates_channel_and_completes_session(): void
+    {
+        $this->fakeInstagram();
+        [$workspace, $session, $jwt] = $this->connectSession();
+
+        $response = $this->get('/api/oauth/instagram/callback?code=abc%23_&state=' . $jwt);
+
+        $response->assertRedirect();
+        $this->assertStringStartsWith('https://app.test/connect/done?', $response->headers->get('Location'));
+        $this->assertStringContainsString('status=connected', $response->headers->get('Location'));
+
+        $channel = Channel::withoutGlobalScopes()->where('external_id', '17841400000000001')->firstOrFail();
+        $this->assertSame($workspace->id, $channel->workspace_id);
+        $this->assertSame('instagram_login', $channel->config['connected_via']);
+        $this->assertSame('Instagram @tienda', $channel->display_name);
+        $this->assertSame('u-123', $channel->end_user_id);
+        $this->assertSame('long-tok', $channel->getAccessToken());
+        $this->assertTrue($channel->token_expires_at->isAfter(now()->addDays(59)));
+        $this->assertSame(ConnectSession::STATUS_COMPLETED, $session->refresh()->status);
+
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.instagram.com/oauth/access_token'
+            && $r['code'] === 'abc');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/me/subscribed_apps')
+            && str_contains($r->url(), 'comments'));
+    }
+
+    public function test_callback_with_user_denied_is_cancelled(): void
+    {
+        [, $session, $jwt] = $this->connectSession();
+
+        $response = $this->get('/api/oauth/instagram/callback?error=access_denied&error_reason=user_denied&state=' . $jwt);
+
+        $this->assertStringContainsString('status=cancelled', $response->headers->get('Location'));
+        $this->assertSame(ConnectSession::STATUS_PENDING, $session->refresh()->status);
+    }
+
+    public function test_refresh_command_renews_tokens_close_to_expiry(): void
+    {
+        $this->fakeInstagram();
+        [, , $jwt] = $this->connectSession();
+        $this->get('/api/oauth/instagram/callback?code=abc&state=' . $jwt);
+
+        $channel = Channel::withoutGlobalScopes()->firstOrFail();
+        $channel->forceFill(['token_expires_at' => now()->addDays(5)])->save();
+
+        Http::fake([
+            'graph.instagram.com/refresh_access_token*' => Http::response(['access_token' => 'new-tok', 'expires_in' => 5184000]),
+        ]);
+
+        Artisan::call('instagram:refresh-tokens');
+
+        $channel->refresh();
+        $this->assertSame('new-tok', $channel->getAccessToken());
+        $this->assertTrue($channel->token_expires_at->isAfter(now()->addDays(59)));
+    }
+}

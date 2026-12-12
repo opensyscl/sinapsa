@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { CONNECT_CHANNEL, notifyAndClose, type ConnectResult } from "../notify";
 
 /**
- * Aterrizaje del callback OAuth de Google (`/api/oauth/google/callback` redirige aquí).
+ * Aterrizaje de los callbacks OAuth de Google e Instagram (`/api/oauth/{google|instagram}/callback`).
  * Le pasamos el resultado a /connect por BroadcastChannel y cerramos. Si nadie
  * responde (popup bloqueado), avisamos directo al opener o vamos a return_url.
  */
@@ -26,8 +26,10 @@ function DoneInner() {
             type: "sinapsa:connected",
             data: {
               type: params.get("type"),
-              integration_id: Number(params.get("integration_id")),
+              integration_id: params.get("integration_id") ? Number(params.get("integration_id")) : undefined,
+              channel_id: params.get("channel_id") ? Number(params.get("channel_id")) : undefined,
               email: params.get("email"),
+              label: params.get("label"),
             },
           }
         : status === "cancelled"
@@ -75,7 +77,7 @@ function DoneInner() {
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {ok
-          ? params.get("email") ?? "Volviendo a la app…"
+          ? params.get("label") ?? params.get("email") ?? "Volviendo a la app…"
           : cancelled
             ? "No se autorizó el acceso."
             : message ?? "Inténtalo de nuevo."}

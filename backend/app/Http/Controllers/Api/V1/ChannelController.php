@@ -10,6 +10,7 @@ use App\Http\Resources\ChannelResource;
 use App\Http\Resources\WaTemplateResource;
 use App\Jobs\SyncWaTemplatesJob;
 use App\Models\Channel;
+use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -31,8 +32,16 @@ class ChannelController extends Controller
 
     public function show(Channel $channel): JsonResponse
     {
+        $channel->loadCount(['templates', 'conversations']);
+
         return response()->json([
-            'channel' => new ChannelResource($channel->loadCount('templates')),
+            'channel' => new ChannelResource($channel),
+            'stats' => [
+                'conversations' => $channel->conversations_count,
+                'messages_inbound' => $channel->messages()->where('direction', Message::DIRECTION_INBOUND)->count(),
+                'messages_outbound' => $channel->messages()->where('direction', Message::DIRECTION_OUTBOUND)->count(),
+                'last_message_at' => $channel->conversations()->max('last_message_at'),
+            ],
         ]);
     }
 

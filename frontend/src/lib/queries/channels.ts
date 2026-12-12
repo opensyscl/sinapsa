@@ -52,13 +52,20 @@ export function useChannels() {
   });
 }
 
+export type ChannelStats = {
+  conversations: number;
+  messages_inbound: number;
+  messages_outbound: number;
+  last_message_at: string | null;
+};
+
 export function useChannel(id: number | undefined) {
   return useQuery({
     queryKey: id ? channelKeys.detail(id) : ["channels", "detail", "noop"],
     enabled: !!id,
     queryFn: async () => {
-      const { data } = await api.get<{ channel: Channel }>(`/api/v1/channels/${id}`);
-      return data.channel;
+      const { data } = await api.get<{ channel: Channel; stats: ChannelStats }>(`/api/v1/channels/${id}`);
+      return data;
     },
   });
 }

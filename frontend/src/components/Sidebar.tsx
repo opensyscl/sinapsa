@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -22,6 +22,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Logo } from "@/components/Logo";
 import { useLogout } from "@/lib/queries/auth";
+import { useChannels } from "@/lib/queries/channels";
+import { channelIcon } from "@/components/channels/channelMeta";
 import { useAuth } from "@/store/auth";
 import { cn } from "@/lib/utils";
 
@@ -89,22 +91,78 @@ function NavRow({
   );
 }
 
+const MAX_CONNECTED = 6;
+
+/** Cuentas conectadas: acceso directo al detalle de cada una. */
+function Connected({ isActive, onNavigate }: { isActive: (href: string) => boolean; onNavigate?: () => void }) {
+  const channels = useChannels();
+  const list = (channels.data ?? []).filter((c) => c.status !== "disconnected");
+  if (list.length === 0) return null;
+
+  return (
+    <div className="space-y-0.5">
+      <p className="px-2.5 pb-1.5 text-xs text-muted-foreground">Conectados</p>
+      {list.slice(0, MAX_CONNECTED).map((c) => {
+        const href = `/canales/${c.id}`;
+        const active = isActive(href);
+        return (
+          <Link
+            key={c.id}
+            href={href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors",
+              active ? "bg-active font-medium text-foreground" : "text-muted-foreground hover:bg-active/60 hover:text-foreground",
+            )}
+          >
+            <HugeiconsIcon icon={channelIcon[c.type]} size={16} strokeWidth={1.6} />
+            <span className="min-w-0 flex-1 truncate">{c.display_name}</span>
+            <span
+              aria-label={c.status === "connected" ? "Conectado" : c.status === "error" ? "Con error" : "Pendiente"}
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                c.status === "connected" ? "bg-positive" : c.status === "error" ? "bg-destructive" : "bg-warning",
+              )}
+            />
+          </Link>
+        );
+      })}
+      {list.length > MAX_CONNECTED && (
+        <Link href="/canales" onClick={onNavigate} className="block px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground">
+          Ver las {list.length}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname?.startsWith(href + "/");
+  // En el detalle de una cuenta se marca la cuenta, no "Conexiones"
+  const inChannelDetail = /^\/canales\/\d+/.test(pathname ?? "");
 
   return (
     <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2">
       {GROUPS.map((group) => (
-        <div key={group.label} className="space-y-0.5">
-          <p className="px-2.5 pb-1.5 text-xs text-muted-foreground">{group.label}</p>
-          {group.items.map((item) => (
-            <NavRow key={item.href} {...item} active={isActive(item.href)} onNavigate={onNavigate} />
-          ))}
-          {group.label === "Desarrolladores" && (
-            <NavRow href={PLAYGROUND_URL} label="Playground" icon={TestTube01Icon} external />
-          )}
-        </div>
+        <Fragment key={group.label}>
+          <div className="space-y-0.5">
+            <p className="px-2.5 pb-1.5 text-xs text-muted-foreground">{group.label}</p>
+            {group.items.map((item) => (
+              <NavRow
+                key={item.href}
+                {...item}
+                active={isActive(item.href) && !(item.href === "/canales" && inChannelDetail)}
+                onNavigate={onNavigate}
+              />
+            ))}
+            {group.label === "Desarrolladores" && (
+              <NavRow href={PLAYGROUND_URL} label="Playground" icon={TestTube01Icon} external />
+            )}
+          </div>
+          {group.label === "Operación" && <Connected isActive={isActive} onNavigate={onNavigate} />}
+        </Fragment>
       ))}
     </nav>
   );

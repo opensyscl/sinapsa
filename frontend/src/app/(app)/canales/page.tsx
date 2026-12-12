@@ -13,9 +13,6 @@ import {
   RefreshIcon,
   Activity01Icon,
   Cancel01Icon,
-  CheckmarkCircle01Icon,
-  AlertCircleIcon,
-  Clock01Icon,
   GoogleIcon,
   Calendar03Icon,
   UserIcon,
@@ -36,14 +33,14 @@ import {
   type Integration,
 } from "@/lib/queries/integrations";
 import { ConnectChannelDialog } from "@/components/channels/ConnectChannelDialog";
+import {
+  ChannelStatusBadge,
+  channelIcon,
+  connectedViaLabel,
+  externalIdLabel,
+} from "@/components/channels/channelMeta";
 import { cn } from "@/lib/utils";
 import dayjs from "dayjs";
-
-const channelIcon = {
-  whatsapp: WhatsappIcon,
-  instagram: InstagramIcon,
-  messenger: FacebookIcon,
-} as const;
 
 // Filtro por usuario final del cliente SaaS
 const ALL = "__all__";
@@ -101,31 +98,6 @@ function EndUserBadge({ id }: { id: string | null }) {
   );
 }
 
-function StatusBadge({ status }: { status: Channel["status"] | Integration["status"] }) {
-  if (status === "connected")
-    return (
-      <Badge tone="positive">
-        <HugeiconsIcon icon={CheckmarkCircle01Icon} size={12} />
-        Conectado
-      </Badge>
-    );
-  if (status === "error")
-    return (
-      <Badge tone="destructive">
-        <HugeiconsIcon icon={AlertCircleIcon} size={12} />
-        Error
-      </Badge>
-    );
-  if (status === "pending")
-    return (
-      <Badge tone="warning">
-        <HugeiconsIcon icon={Clock01Icon} size={12} />
-        Pendiente
-      </Badge>
-    );
-  return <Badge tone="neutral">Desconectado</Badge>;
-}
-
 function ChannelRow({ channel }: { channel: Channel }) {
   const disconnect = useDisconnectChannel();
   const healthCheck = useChannelHealthCheck();
@@ -140,16 +112,15 @@ function ChannelRow({ channel }: { channel: Channel }) {
 
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium">{channel.display_name}</h3>
-            <StatusBadge status={channel.status} />
-            {channel.config?.connected_via === "manual" && (
-              <Badge tone="outline">manual</Badge>
-            )}
+            <Link href={`/canales/${channel.id}`} className="text-sm font-medium hover:underline">
+              {channel.display_name}
+            </Link>
+            <ChannelStatusBadge status={channel.status} />
             <EndUserBadge id={channel.end_user_id} />
           </div>
           <p className="text-xs text-muted-foreground mt-1 truncate">
-            {channel.type} · phone_number_id <code>{channel.external_id}</code>
-            {channel.meta_business_id && (
+            {connectedViaLabel(channel)} · {externalIdLabel[channel.type]} <code>{channel.external_id}</code>
+            {channel.type === "whatsapp" && channel.meta_business_id && (
               <>
                 {" · "}WABA <code>{channel.meta_business_id}</code>
               </>
@@ -159,7 +130,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
             {channel.token_expires_at
               ? `Token expira ${dayjs(channel.token_expires_at).format("DD/MM/YYYY")}`
               : "Sin token caducidad registrada"}
-            {channel.templates_count !== undefined && (
+            {channel.type === "whatsapp" && channel.templates_count !== undefined && (
               <> · {channel.templates_count} plantillas</>
             )}
           </p>
@@ -172,6 +143,9 @@ function ChannelRow({ channel }: { channel: Channel }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/canales/${channel.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Ver detalle
+          </Link>
           <LogsLink query={`channel_id=${channel.id}`} />
           <Button
             variant="outline"
@@ -190,6 +164,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
             <HugeiconsIcon icon={RefreshIcon} size={14} />
             Test
           </Button>
+          {channel.type === "whatsapp" && (
           <Button
             variant="outline"
             size="sm"
@@ -206,6 +181,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
           >
             Sync plantillas
           </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -238,7 +214,7 @@ function IntegrationRow({ integration }: { integration: Integration }) {
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium">{label}</h3>
-            <StatusBadge status={integration.status} />
+            <ChannelStatusBadge status={integration.status} />
             <EndUserBadge id={integration.end_user_id} />
           </div>
           <p className="text-xs text-muted-foreground mt-1 truncate">

@@ -3,6 +3,7 @@
 namespace App\Channels\WhatsAppCloud\Services;
 
 use App\Channels\Enums\ChannelType;
+use App\Channels\Instagram\Services\InstagramBusinessLoginService;
 use App\Channels\Support\MetaGraphClient;
 use App\Models\Channel;
 use Illuminate\Http\Client\Response;
@@ -166,8 +167,10 @@ class MetaEmbeddedSignupService
             return false;
         }
 
-        $response = $this->graph->withAccessToken($token)
-            ->get("/{$channel->external_id}");
+        // Las cuentas de Instagram Login viven en graph.instagram.com
+        $response = InstagramBusinessLoginService::usesInstagramLogin($channel)
+            ? app(InstagramBusinessLoginService::class)->graph()->withAccessToken($token)->get('/me', ['fields' => 'user_id,username'])
+            : $this->graph->withAccessToken($token)->get("/{$channel->external_id}");
 
         $ok = $response->successful();
         $channel->forceFill([

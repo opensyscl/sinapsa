@@ -31,6 +31,32 @@ En el panel de Sinapsa, **API y webhooks**:
 
 **Qué necesita tu usuario:** una cuenta de Instagram **profesional** (empresa o creador). Con "Continuar con Instagram" no necesita página de Facebook. Con "Continuar con Facebook" la cuenta tiene que estar vinculada a una página.
 
+### Permisos que acepta tu usuario
+
+Hay dos tramos. Tu usuario le da permisos a **Sinapsa** en la ventana de Instagram o Facebook. Tú le pides cosas a Sinapsa con los **scopes** de tu clave (arriba). Tu app nunca recibe el token de Instagram.
+
+**Con "Continuar con Instagram"**
+
+| Permiso de Meta | Qué deja hacer | Estado |
+|---|---|---|
+| `instagram_business_basic` | Ver el usuario, el nombre, la foto y el tipo de cuenta. | En uso |
+| `instagram_business_manage_messages` | Leer y responder los mensajes directos. | En uso |
+| `instagram_business_manage_comments` | Leer y responder comentarios y menciones. | Se pide; los comentarios llegan pronto |
+
+**Con "Continuar con Facebook"**
+
+| Permiso de Meta | Qué deja hacer |
+|---|---|
+| `instagram_basic` | Ver el perfil de Instagram. |
+| `instagram_manage_messages` | Leer y responder los mensajes directos. |
+| `instagram_manage_comments` | Leer, responder, ocultar y borrar comentarios. |
+| `pages_show_list` | Ver la lista de páginas de quien conecta. |
+| `pages_manage_metadata` | Suscribir los avisos de mensajes a la página. |
+| `pages_read_engagement` | Meta lo exige junto con los anteriores. |
+| `business_management` | Llegar a cuentas dentro de un portafolio comercial. |
+
+Sinapsa **nunca** pide permiso para publicar ni ve la contraseña. La descripción oficial de cada permiso está en la [referencia de permisos de Meta](https://developers.facebook.com/docs/permissions).
+
 ## 2. Crear la sesión de conexión (backend)
 
 ```bash

@@ -2,23 +2,13 @@
 
 import { useEffect, useState, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  CheckmarkCircle01Icon,
-  AlertCircleIcon,
-  WhatsappIcon,
-  InstagramIcon,
-  GoogleIcon,
-  Loading03Icon,
-} from "@hugeicons/core-free-icons";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
 import { CONNECT_CHANNEL, notifyAndClose, type ConnectResult } from "./notify";
+import { Actions, Btn, ConnectModal, Note, ProviderIcon, Spinner, type Provider } from "./ConnectModal";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:48000";
 
 type SessionInfo = {
+  app?: { name: string | null };
   session: {
     id: number;
     workspace_id: number;
@@ -42,11 +32,17 @@ type SessionInfo = {
   };
 };
 
-const META_TYPES = ["whatsapp", "instagram", "messenger"];
-
 // Tipos de Meta que ya se conectan por botón (Messenger llega después)
 type MetaKind = "whatsapp" | "instagram";
-const META_LABEL: Record<MetaKind, string> = { whatsapp: "WhatsApp", instagram: "Instagram" };
+
+// Tiempo para que se vea el "conectado" antes de cerrar la ventana
+const CLOSE_DELAY = 1400;
+
+// "Instagram @tienda" → "@tienda"
+const accountFromLabel = (label: unknown) => {
+  if (typeof label !== "string" || !label) return "Tu cuenta";
+  return label.match(/@\S+/)?.[0] ?? label;
+};
 
 const metaConfigId = (info: SessionInfo, kind: MetaKind) =>
   kind === "instagram" ? info.meta.ig_embedded_signup_config_id : info.meta.wa_embedded_signup_config_id;
@@ -74,6 +70,8 @@ function ConnectInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState<"idle" | "popping" | "exchanging" | "redirecting" | "done">("idle");
+  const [provider, setProvider] = useState<Provider | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
   const fbReady = useRef(false);
 
   useEffect(() => {
@@ -104,13 +102,16 @@ function ConnectInner() {
     channel.onmessage = (e: MessageEvent<ConnectResult | { type: "sinapsa:ack" }>) => {
       if (e.data?.type === "sinapsa:ack") return;
       channel.postMessage({ type: "sinapsa:ack" });
-      if (e.data.type === "sinapsa:connected") setStep("done");
-      else setStep("idle");
-      if (e.data.type === "sinapsa:error") {
-        setError((e.data.data as { message?: string })?.message ?? "No se pudo conectar la cuenta.");
+      const result = e.data;
+      if (result.type === "sinapsa:connected") {
+        setAccount(accountFromLabel((result.data as { label?: string; email?: string })?.label ?? (result.data as { email?: string })?.email));
+        setStep("done");
+        setTimeout(() => notifyAndClose(result, info.session.return_url), CLOSE_DELAY);
+        return;
       }
-      if (e.data.type !== "sinapsa:error") {
-        notifyAndClose(e.data, info.session.return_url);
+      setStep("idle");
+      if (result.type === "sinapsa:error") {
+        setError((result.data as { message?: string })?.message ?? "No se pudo conectar la cuenta.");
       }
     };
     return () => channel.close();
@@ -143,9 +144,10 @@ function ConnectInner() {
   const launchEmbeddedSignup = (kind: MetaKind) => {
     const configId = info && metaConfigId(info, kind);
     if (!info || !window.FB || !configId) {
-      setError("FB SDK no disponible.");
+      setError("No se pudo abrir la ventana de Meta. Recarga la página e inténtalo de nuevo.");
       return;
     }
+    setProvider(kind === "instagram" ? "facebook" : "whatsapp");
     setStep("popping");
 
     if (kind === "instagram") {
@@ -203,6 +205,7 @@ function ConnectInner() {
   // /connect/done nos devuelve el resultado por BroadcastChannel.
   const launchGoogle = async () => {
     if (!token || !info) return;
+    setProvider("google");
     setStep("redirecting");
     // Abrir en el mismo click para que el navegador no bloquee el popup
     const popup = window.open("", "sinapsa-google", "width=520,height=680");
@@ -232,6 +235,7 @@ function ConnectInner() {
   // popup propio → /api/oauth/instagram/callback → /connect/done por BroadcastChannel.
   const launchInstagramLogin = async () => {
     if (!token || !info) return;
+    setProvider("instagram");
     setStep("redirecting");
     const popup = window.open("", "sinapsa-instagram", "width=520,height=720");
     try {
@@ -277,187 +281,196 @@ function ConnectInner() {
       if (!r.ok) {
         throw new Error(data?.error?.message ?? "No se pudo completar la conexión.");
       }
+      setAccount(accountFromLabel(data.channel.display_name));
       setStep("done");
-      notifyAndClose(
-        // Mismo contrato que el flujo de Instagram/Google: type, channel_id y label
-        {
-          type: "sinapsa:connected",
-          data: { ...data.channel, channel_id: data.channel.id, label: data.channel.display_name },
-        },
-        info.session.return_url,
+      setTimeout(
+        () =>
+          notifyAndClose(
+            // Mismo contrato que el flujo de Instagram/Google: type, channel_id y label
+            {
+              type: "sinapsa:connected",
+              data: { ...data.channel, channel_id: data.channel.id, label: data.channel.display_name },
+            },
+            info.session.return_url,
+          ),
+        CLOSE_DELAY,
       );
     } catch (e) {
       setStep("idle");
-      const msg = e instanceof Error ? e.message : "Error completando";
-      setError(msg);
-      notifyAndClose({ type: "sinapsa:error", data: { message: msg } }, info.session.return_url);
+      // Se queda abierta con el error para poder reintentar; Cancelar avisa a la app
+      setError(e instanceof Error ? e.message : "No se pudo completar la conexión.");
     }
   };
 
-  if (loading) {
+  if (loading) return <Spinner />;
+
+  const appName = info?.app?.name ?? null;
+  const app = appName ?? "La app";
+
+  // Enlace vencido, usado o sin token: no hay sesión con la que seguir
+  if (!info) {
     return (
-      <Card className="w-full max-w-md p-8 text-center">
-        <HugeiconsIcon icon={Loading03Icon} size={28} className="mx-auto animate-spin text-muted-foreground" />
-        <p className="mt-4 text-sm text-muted-foreground">Validando sesión…</p>
-      </Card>
+      <ConnectModal
+        appName={appName}
+        right={null}
+        wire="broken"
+        tone="muted"
+        stateKey="invalid"
+        title="Este enlace ya no sirve"
+        text={error ?? "El enlace venció o ya se usó. Vuelve a la app y toca Conectar otra vez."}
+      >
+        <Actions>
+          <Btn variant="primary" onClick={() => window.close()}>
+            Cerrar ventana
+          </Btn>
+        </Actions>
+      </ConnectModal>
     );
   }
 
-  if (error || !info) {
-    return (
-      <Card className="w-full max-w-md p-8 text-center">
-        <HugeiconsIcon icon={AlertCircleIcon} size={32} className="mx-auto text-destructive" />
-        <h1 className="mt-4 text-lg font-semibold">Sesión no válida</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {error ?? "El enlace ha expirado o ya fue usado."}
-        </p>
-        <Button className="mt-6" variant="outline" onClick={() => window.close()}>
-          Cerrar ventana
-        </Button>
-      </Card>
-    );
-  }
-
-  if (step === "done") {
-    return (
-      <Card className="w-full max-w-md p-8 text-center">
-        <HugeiconsIcon icon={CheckmarkCircle01Icon} size={32} className="mx-auto text-positive" />
-        <h1 className="mt-4 text-lg font-semibold">Canal conectado</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Volviendo a la app…
-        </p>
-      </Card>
-    );
-  }
+  const returnUrl = info.session.return_url;
+  const cancel = () => notifyAndClose({ type: "sinapsa:cancelled" }, returnUrl);
 
   const allowed = info.session.allowed_channel_types;
   const metaKinds = (["whatsapp", "instagram"] as const).filter((k) => allowed.includes(k));
   const metaReady = (kind: MetaKind) => !!info.meta.app_id && !!metaConfigId(info, kind);
-  const wantsMeta = allowed.some((t) => META_TYPES.includes(t));
   const wantsGoogle = allowed.includes("google_calendar");
-  const onlyGoogle = wantsGoogle && !wantsMeta;
-  const onlyInstagram = metaKinds.length === 1 && metaKinds[0] === "instagram" && !wantsGoogle;
-  const heroIcon = onlyGoogle ? GoogleIcon : onlyInstagram ? InstagramIcon : WhatsappIcon;
   const igLogin = metaKinds.includes("instagram") && !!info.instagram_login?.enabled;
 
+  // Formas de conectar, en orden: la primera es el botón principal
+  const options: { provider: Provider; label: string; onClick: () => void; ready: boolean }[] = [];
+  if (igLogin) options.push({ provider: "instagram", label: "Continuar con Instagram", onClick: launchInstagramLogin, ready: true });
+  for (const kind of metaKinds) {
+    options.push(
+      kind === "instagram"
+        ? { provider: "facebook", label: igLogin ? "Continuar con Facebook" : "Continuar con Instagram", onClick: () => launchEmbeddedSignup(kind), ready: metaReady(kind) }
+        : { provider: "whatsapp", label: "Continuar con WhatsApp", onClick: () => launchEmbeddedSignup(kind), ready: metaReady(kind) },
+    );
+  }
+  if (wantsGoogle) options.push({ provider: "google", label: "Continuar con Google", onClick: launchGoogle, ready: info.google.enabled });
+
+  const main: Provider = options[0]?.provider === "facebook" ? "instagram" : (options[0]?.provider ?? "instagram");
+  const what: Record<Provider, { name: string; can: string }> = {
+    instagram: { name: "Instagram", can: `${app} va a poder leer y responder tus mensajes directos. Nunca ve tu contraseña ni publica por ti.` },
+    facebook: { name: "Instagram", can: `Elige la página que tiene tu Instagram unido. ${app} va a poder leer y responder sus mensajes.` },
+    whatsapp: { name: "WhatsApp", can: `${app} va a poder enviar y recibir mensajes con tu número de WhatsApp Business.` },
+    google: { name: "Google Calendar", can: `${app} va a poder ver tu disponibilidad y gestionar eventos de tu calendario.` },
+  };
+  const active = provider ?? main;
+
+  if (step === "done") {
+    return (
+      <ConnectModal
+        appName={appName}
+        right={{ account: account ?? "" }}
+        wire="solid"
+        tone="ok"
+        stateKey="done"
+        title={`${account ?? "Tu cuenta"} está conectada`}
+        text={`Ya llega todo a ${app}. Puedes desconectarla cuando quieras.`}
+      >
+        <Actions>
+          <Btn variant="primary" disabled>
+            <Spinner />
+            Volviendo a {app}
+          </Btn>
+        </Actions>
+      </ConnectModal>
+    );
+  }
+
+  if (error) {
+    return (
+      <ConnectModal
+        appName={appName}
+        right={{ provider: active }}
+        wire="broken"
+        tone="bad"
+        stateKey={`error-${error}`}
+        onClose={cancel}
+        title="No pudimos conectar tu cuenta"
+        text={error}
+      >
+        <Actions>
+          <Btn variant="primary" onClick={() => setError(null)}>
+            Probar de nuevo
+          </Btn>
+          <Btn variant="quiet" onClick={cancel}>
+            Cancelar
+          </Btn>
+        </Actions>
+      </ConnectModal>
+    );
+  }
+
+  if (step !== "idle") {
+    const name = active === "facebook" ? "Facebook" : what[active].name;
+    return (
+      <ConnectModal
+        appName={appName}
+        right={{ provider: active }}
+        wire="fast"
+        tone={active}
+        stateKey="waiting"
+        onClose={cancel}
+        title={step === "exchanging" ? "Conectando tu cuenta" : `Sigue en ${name}`}
+        text={
+          step === "exchanging"
+            ? "Un momento, estamos terminando."
+            : "Entra con tu cuenta y acepta. Esta ventana se actualiza sola cuando termines."
+        }
+      >
+        <Actions>
+          <Btn variant="secondary" disabled>
+            <Spinner />
+            {step === "exchanging" ? "Conectando" : `Esperando a ${name}`}
+          </Btn>
+          <Btn variant="quiet" onClick={() => setStep("idle")}>
+            Usar otra forma
+          </Btn>
+        </Actions>
+      </ConnectModal>
+    );
+  }
+
+  const notReady = options.filter((o) => !o.ready);
+
   return (
-    <Card className="w-full max-w-md p-8">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <div
-          className={
-            onlyGoogle
-              ? "flex h-14 w-14 items-center justify-center rounded-2xl bg-muted"
-              : "flex h-14 w-14 items-center justify-center rounded-2xl bg-positive/10"
-          }
-        >
-          <HugeiconsIcon
-            icon={heroIcon}
-            size={26}
-            className={onlyGoogle ? "text-foreground" : "text-positive"}
-          />
-        </div>
-        <h1 className="text-xl font-semibold tracking-tight">
-          {info.session.display_label ??
-            (onlyGoogle
-              ? "Conecta tu Google Calendar"
-              : onlyInstagram
-                ? "Conecta tu Instagram"
-                : "Conecta tu WhatsApp Business")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {onlyGoogle
-            ? "Pulsa continuar para autorizar el acceso vía Google. Solo pediremos permiso para ver tu disponibilidad y gestionar eventos."
-            : "Pulsa continuar para autorizar el acceso vía Meta. La conexión queda vinculada a tu cuenta. No compartiremos credenciales."}
-        </p>
-        <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-          {info.session.allowed_channel_types.map((t) => (
-            <Badge key={t} tone="outline">
-              {t}
-            </Badge>
-          ))}
-        </div>
-      </div>
-
-      {metaKinds.some((k) => !metaReady(k)) && (
-        <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
-          <strong>Modo dev:</strong> el backend no tiene <code>META_APP_ID</code> o el{" "}
-          <code>config_id</code> de {metaKinds.filter((k) => !metaReady(k)).map((k) => META_LABEL[k]).join(" y ")}{" "}
-          configurado. El popup oficial de Meta no funcionará hasta que configures las
-          variables de entorno en el servidor.
-        </div>
-      )}
-
-      {wantsGoogle && !info.google.enabled && (
-        <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning">
-          <strong>Modo dev:</strong> el backend no tiene <code>GOOGLE_CLIENT_ID</code> /{" "}
-          <code>GOOGLE_CLIENT_SECRET</code> configurados.
-        </div>
-      )}
-
-      <div className="mt-6 flex flex-col gap-2">
-        {igLogin && (
-          <Button
-            onClick={launchInstagramLogin}
-            disabled={step !== "idle"}
-            variant="primary"
-            className="w-full"
-          >
-            <HugeiconsIcon icon={InstagramIcon} size={16} />
-            {step === "redirecting" ? "Abriendo Instagram…" : "Continuar con Instagram"}
-          </Button>
-        )}
-        {metaKinds.map((kind, i) => (
-          <Button
-            key={kind}
-            onClick={() => launchEmbeddedSignup(kind)}
-            disabled={!metaReady(kind) || step !== "idle"}
-            variant={i === 0 && !igLogin ? "primary" : "outline"}
-            className="w-full"
-          >
-            {step === "popping" && "Esperando ventana de Meta…"}
-            {step === "exchanging" && "Conectando…"}
-            {step !== "popping" &&
-              step !== "exchanging" &&
-              (kind === "instagram" && igLogin
-                ? "Continuar con Facebook"
-                : metaKinds.length > 1
-                  ? `Continuar con ${META_LABEL[kind]}`
-                  : "Continuar con Meta")}
-          </Button>
+    <ConnectModal
+      appName={appName}
+      right={{ provider: main }}
+      wire="idle"
+      tone={main}
+      stateKey="ask"
+      onClose={cancel}
+      title={info.session.display_label ?? `Conecta tu ${what[main].name}`}
+      text={what[main].can}
+    >
+      <Actions>
+        {options.map((o, i) => (
+          <Btn key={o.provider} variant={i === 0 ? "primary" : "secondary"} disabled={!o.ready} onClick={o.onClick}>
+            <ProviderIcon provider={o.provider} />
+            {o.label}
+          </Btn>
         ))}
-        {wantsGoogle && (
-          <Button
-            onClick={launchGoogle}
-            disabled={!info.google.enabled || step !== "idle"}
-            variant={wantsMeta ? "outline" : "primary"}
-            className="w-full"
-          >
-            <HugeiconsIcon icon={GoogleIcon} size={16} />
-            {step === "redirecting" ? "Abriendo Google…" : "Continuar con Google"}
-          </Button>
-        )}
-        <Button
-          variant="ghost"
-          className="w-full"
-          onClick={() => notifyAndClose({ type: "sinapsa:cancelled" }, info.session.return_url)}
-        >
-          Cancelar
-        </Button>
-      </div>
-
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        Powered by Sinapsa
-      </p>
-    </Card>
+        <Btn variant="quiet" onClick={cancel}>
+          Ahora no
+        </Btn>
+      </Actions>
+      {notReady.length > 0 && (
+        <Note>
+          Falta configurar {notReady.map((o) => o.label.replace("Continuar con ", "")).join(" y ")} en el servidor de
+          Sinapsa, por eso ese botón está apagado.
+        </Note>
+      )}
+    </ConnectModal>
   );
 }
 
 export default function ConnectPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
-      <Suspense fallback={null}>
-        <ConnectInner />
-      </Suspense>
-    </main>
+    <Suspense fallback={<Spinner />}>
+      <ConnectInner />
+    </Suspense>
   );
 }

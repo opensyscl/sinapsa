@@ -15,6 +15,7 @@ use App\Http\Resources\ChannelResource;
 use App\Http\Resources\ConnectSessionResource;
 use App\Models\ApiToken;
 use App\Models\ConnectSession;
+use App\Models\Workspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -107,6 +108,10 @@ class ConnectSessionController extends Controller
 
         return response()->json([
             'session' => new ConnectSessionResource($session),
+            // Nombre de la app del cliente, para la ventana de conexión
+            'app' => [
+                'name' => Workspace::whereKey($session->workspace_id)->value('name'),
+            ],
             'meta' => [
                 'app_id' => config('sinapsa.meta.app_id'),
                 'graph_version' => config('sinapsa.meta.graph_version'),

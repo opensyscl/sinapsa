@@ -51,7 +51,7 @@ curl -X POST https://api.sinapsahq.com/api/v1/connect-sessions \
 |---|---|
 | `allowed_channel_types` | Qué puede conectar el usuario. Para Instagram: `["instagram"]`. |
 | `end_user_id` | El id del usuario **en tu sistema**. Queda guardado en la cuenta conectada y te sirve para filtrar después. |
-| `display_label` | Texto que ve el usuario en la ventana de conexión. |
+| `display_label` | Título de la ventana de conexión. Si no lo mandas dice "Conecta tu Instagram". El nombre y la inicial de tu app salen del nombre de tu workspace. |
 | `return_url` | A dónde volver si el navegador bloqueó la ventana emergente y la conexión se hizo en la misma pestaña. |
 | `client_metadata` | Cualquier JSON tuyo; vuelve tal cual en la cuenta conectada. |
 

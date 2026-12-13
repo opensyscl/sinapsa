@@ -2,11 +2,8 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle01Icon, AlertCircleIcon, Cancel01Icon } from "@hugeicons/core-free-icons";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { CONNECT_CHANNEL, notifyAndClose, type ConnectResult } from "../notify";
+import { Actions, Btn, ConnectModal, Spinner, type Provider } from "../ConnectModal";
 
 /**
  * Aterrizaje de los callbacks OAuth de Google e Instagram (`/api/oauth/{google|instagram}/callback`).
@@ -64,39 +61,40 @@ function DoneInner() {
 
   const ok = status === "connected";
   const cancelled = status === "cancelled";
+  const provider: Provider = params.get("type")?.startsWith("google") ? "google" : "instagram";
+  const label = params.get("label") ?? params.get("email");
+  const account = label?.match(/@\S+/)?.[0] ?? label ?? "Tu cuenta";
 
   return (
-    <Card className="w-full max-w-md p-8 text-center">
-      <HugeiconsIcon
-        icon={ok ? CheckmarkCircle01Icon : cancelled ? Cancel01Icon : AlertCircleIcon}
-        size={32}
-        className={ok ? "mx-auto text-positive" : cancelled ? "mx-auto text-muted-foreground" : "mx-auto text-destructive"}
-      />
-      <h1 className="mt-4 text-lg font-semibold">
-        {ok ? "Cuenta conectada" : cancelled ? "Conexión cancelada" : "No se pudo conectar"}
-      </h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {ok
-          ? params.get("label") ?? params.get("email") ?? "Volviendo a la app…"
-          : cancelled
-            ? "No se autorizó el acceso."
-            : message ?? "Inténtalo de nuevo."}
-      </p>
-      {!closing && (
-        <Button className="mt-6" variant="outline" onClick={() => window.close()}>
-          Cerrar ventana
-        </Button>
-      )}
-    </Card>
+    <ConnectModal
+      appName={null}
+      right={ok ? { account } : { provider }}
+      wire={ok ? "solid" : cancelled ? "idle" : "broken"}
+      tone={ok ? "ok" : cancelled ? "muted" : "bad"}
+      stateKey={status}
+      title={ok ? `${account} está conectada` : cancelled ? "Conexión cancelada" : "No pudimos conectar tu cuenta"}
+      text={ok ? "Ya puedes volver a la app." : cancelled ? "No se autorizó el acceso." : (message ?? "Inténtalo de nuevo.")}
+    >
+      <Actions>
+        {closing ? (
+          <Btn variant="secondary" disabled>
+            <Spinner />
+            Cerrando
+          </Btn>
+        ) : (
+          <Btn variant="primary" onClick={() => window.close()}>
+            Cerrar ventana
+          </Btn>
+        )}
+      </Actions>
+    </ConnectModal>
   );
 }
 
 export default function ConnectDonePage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
-      <Suspense fallback={null}>
-        <DoneInner />
-      </Suspense>
-    </main>
+    <Suspense fallback={<Spinner />}>
+      <DoneInner />
+    </Suspense>
   );
 }

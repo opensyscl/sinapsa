@@ -105,7 +105,6 @@ createServer(async (req, res) => {
       if (!allowed.length) return send(res, 422, { error: { message: "Nada que conectar" } });
       const body = {
         allowed_channel_types: allowed,
-        display_label: "Web X",
         end_user_id: user,
         client_metadata: { name: String(name ?? "").slice(0, 60) },
       };

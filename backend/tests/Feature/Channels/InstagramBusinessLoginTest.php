@@ -60,7 +60,8 @@ class InstagramBusinessLoginTest extends TestCase
 
         $this->getJson("/api/v1/connect-sessions/{$jwt}/info")
             ->assertOk()
-            ->assertJsonPath('instagram_login.enabled', true);
+            ->assertJsonPath('instagram_login.enabled', true)
+            ->assertJsonPath('app.name', 'Cliente A');
     }
 
     public function test_authorize_returns_instagram_url_with_state(): void

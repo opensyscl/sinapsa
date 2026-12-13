@@ -329,6 +329,8 @@ class PublicMessageController extends Controller
             'delivered_at' => $m->delivered_at?->toIso8601String(),
             'read_at' => $m->read_at?->toIso8601String(),
             'failed_at' => $m->failed_at?->toIso8601String(),
+            // [{by: contact|account, emoji, reaction, reacted_at}]
+            'reactions' => $m->reactions ?? [],
             'created_at' => $m->created_at?->toIso8601String(),
         ];
     }

@@ -30,6 +30,8 @@ class MessageResource extends JsonResource
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'read_at' => $this->read_at?->toIso8601String(),
             'failed_at' => $this->failed_at?->toIso8601String(),
+            // [{by: contact|account, emoji, reaction, reacted_at}]
+            'reactions' => $this->reactions ?? [],
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

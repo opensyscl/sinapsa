@@ -27,6 +27,7 @@ class WebhookEndpointController extends Controller
         'message.delivered',
         'message.read',
         'message.failed',
+        'message.reaction',
         'comment.*',          // toda la familia comment.* (Instagram)
         'comment.received',
         'comment.sent',

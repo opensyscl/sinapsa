@@ -7,6 +7,7 @@ use App\Channels\DTO\NormalizedComment;
 use App\Channels\DTO\NormalizedContact;
 use App\Channels\DTO\NormalizedMedia;
 use App\Channels\DTO\NormalizedMessage;
+use App\Channels\DTO\NormalizedReaction;
 use App\Channels\Enums\ChannelType;
 use App\Channels\Enums\MessageDirection;
 use App\Channels\Enums\MessageType;
@@ -40,6 +41,7 @@ class InstagramInboundParser
     {
         $messages = [];
         $statuses = [];
+        $reactions = [];
         $comments = [];
         $channelExternalId = null;
 
@@ -61,6 +63,13 @@ class InstagramInboundParser
                     continue;
                 }
 
+                if (! empty($event['reaction'])) {
+                    if ($reaction = $this->parseReaction($event, (string) ($entry['id'] ?? ''))) {
+                        $reactions[] = $reaction;
+                    }
+                    continue;
+                }
+
                 if (! empty($event['message'])) {
                     $messages[] = $this->parseMessageEvent($event, $channelExternalId);
                     continue;
@@ -79,6 +88,7 @@ class InstagramInboundParser
             channel_external_id: (string) ($channelExternalId ?? ''),
             messages: $messages,
             statuses: $statuses,
+            reactions: $reactions,
             comments: $comments,
         );
     }
@@ -171,5 +181,27 @@ class InstagramInboundParser
         }
         // Meta Messenger / IG mandan timestamp en MILISEGUNDOS unix
         return Carbon::createFromTimestampMs((int) $ts)->toIso8601String();
+    }
+    /** messaging[].reaction → reacción o quitar la reacción. Null si falta el mid. */
+    protected function parseReaction(array $event, string $accountId): ?NormalizedReaction
+    {
+        $r = $event['reaction'];
+        $mid = (string) ($r['mid'] ?? '');
+        $sender = (string) data_get($event, 'sender.id', '');
+        if ($mid === '' || $sender === '') {
+            return null;
+        }
+        $action = ($r['action'] ?? 'react') === 'unreact' ? 'unreact' : 'react';
+
+        return new NormalizedReaction(
+            message_external_id: $mid,
+            sender_external_id: $sender,
+            by: $sender === $accountId ? 'account' : 'contact',
+            action: $action,
+            reaction: $action === 'react' ? ($r['reaction'] ?? null) : null,
+            emoji: $action === 'react' ? ($r['emoji'] ?? null) : null,
+            timestamp: Carbon::createFromTimestampMs((int) ($event['timestamp'] ?? now()->getTimestampMs()))->toIso8601String(),
+            raw: $event,
+        );
     }
 }

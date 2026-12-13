@@ -87,6 +87,18 @@ class EventPayloadBuilder
     }
 
     /**
+     * `message.reaction`: mismo shape que forMessage más `data.reaction`
+     * { action: react|unreact, by: contact|account, emoji, reaction }.
+     */
+    public function forReaction(Message $message, Workspace $workspace, array $reaction): array
+    {
+        $payload = $this->forMessage('message.reaction', $message, $workspace);
+        $payload['data']['reaction'] = $reaction;
+
+        return $payload;
+    }
+
+    /**
      * Payload para `message.delivered` / `message.read` — mismo shape que
      * forMessage pero conceptualmente un status update.
      */

@@ -34,6 +34,7 @@ const EVENT_DEFINITIONS: { value: string; label: string; helper: string }[] = [
   { value: "message.delivered", label: "message.delivered", helper: "Confirmación de entrega del operador." },
   { value: "message.read", label: "message.read", helper: "El destinatario lo ha leído." },
   { value: "message.failed", label: "message.failed", helper: "Meta rechazó el envío." },
+  { value: "message.reaction", label: "message.reaction", helper: "Reaccionaron a un mensaje o quitaron la reacción (Instagram, Messenger)." },
   { value: "comment.*", label: "comment.*", helper: "Toda la familia de eventos de comentarios (Instagram)." },
   { value: "comment.received", label: "comment.received", helper: "Alguien comentó una publicación." },
   { value: "comment.sent", label: "comment.sent", helper: "Tu respuesta pública o privada se publicó." },

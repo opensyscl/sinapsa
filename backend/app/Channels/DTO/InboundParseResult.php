@@ -24,6 +24,8 @@ class InboundParseResult extends Data
         public array $template_updates = [],
         /** @var NormalizedComment[] Comentarios de publicaciones (Instagram) */
         public array $comments = [],
+        /** @var NormalizedReaction[] Reacciones a mensajes directos (Instagram, Messenger) */
+        public array $reactions = [],
     ) {}
 
     public function isEmpty(): bool
@@ -31,6 +33,7 @@ class InboundParseResult extends Data
         return empty($this->messages)
             && empty($this->statuses)
             && empty($this->template_updates)
-            && empty($this->comments);
+            && empty($this->comments)
+            && empty($this->reactions);
     }
 }

@@ -156,6 +156,10 @@
       .bubble { max-width: 75%; padding: 8px 12px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); overflow-wrap: anywhere; }
       .bubble.out { align-self: flex-end; background: var(--brand); color: #fff; border-color: var(--brand); }
       .bubble small { display: block; font-size: 11px; opacity: .7; margin-top: 2px; }
+      .bubble { position: relative; }
+      .bubble .react { position: absolute; bottom: -10px; right: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; font-size: 12px; line-height: 18px; }
+      .bubble.out .react { right: auto; left: 8px; }
+      .bubble:has(.react) { margin-bottom: 10px; }
       .reply { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
       /* Instagram: subsecciones */
       .subtabs { display: flex; gap: 20px; margin: -8px 0 24px; }
@@ -715,6 +719,7 @@
           <div class="bubble ${m.direction === "outbound" ? "out" : ""}">
             ${esc(m.body ?? "[adjunto]")}
             <small>${hhmm(m.created_at)}${m.direction === "outbound" ? ` · ${m.status === "failed" ? "no se envió" : m.status === "queued" ? "enviando" : "enviado"}` : ""}</small>
+            ${(m.reactions ?? []).length ? `<span class="react" title="${esc(m.reactions.map((r) => (r.by === "contact" ? contactName(m) : "Tú") + " reaccionó " + (r.emoji ?? "")).join(" · "))}">${m.reactions.map((r) => esc(r.emoji ?? "❤")).join("")}</span>` : ""}
           </div>`).join("");
         $("bubbles").scrollTop = $("bubbles").scrollHeight;
         $("f-reply").classList.toggle("hidden", !activeContact);

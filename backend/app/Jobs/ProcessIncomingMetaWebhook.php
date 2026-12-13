@@ -6,6 +6,7 @@ use App\Channels\ChannelAdapterRegistry;
 use App\Channels\DTO\NormalizedComment;
 use App\Channels\DTO\NormalizedContact;
 use App\Channels\DTO\NormalizedMessage;
+use App\Channels\DTO\NormalizedReaction;
 use App\Channels\DTO\NormalizedStatus;
 use App\Channels\DTO\NormalizedTemplateUpdate;
 use App\Channels\Enums\MessageDirection;
@@ -84,6 +85,9 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
                 foreach ($result->comments as $comment) {
                     $this->ingestComment($channel, $comment);
                 }
+                foreach ($result->reactions as $reaction) {
+                    $this->ingestReaction($channel, $reaction);
+                }
             });
 
             $log->update(['processed_at' => now()]);
@@ -133,6 +137,48 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
         ]);
 
         app(OutboundEventDispatcher::class)->commentEvent('comment.received', $comment, 'received');
+    }
+
+    /**
+     * Reacción a un mensaje directo. Una por lado (contacto / cuenta): reaccionar otra vez
+     * reemplaza y quitarla la borra. Si Meta repite el aviso, no cambia nada y no se avisa.
+     * Si el mensaje no está en Sinapsa (anterior a conectar la cuenta), se ignora.
+     */
+    protected function ingestReaction(Channel $channel, NormalizedReaction $r): void
+    {
+        $message = Message::withoutGlobalScopes()
+            ->where('workspace_id', $channel->workspace_id)
+            ->where('channel_id', $channel->id)
+            ->where('external_id', $r->message_external_id)
+            ->first();
+        if (! $message) {
+            Log::info('meta.reaction.unknown_message', ['channel_id' => $channel->id, 'mid' => $r->message_external_id]);
+
+            return;
+        }
+
+        $current = collect($message->reactions ?? []);
+        $previous = $current->firstWhere('by', $r->by);
+        $others = $current->reject(fn ($x) => ($x['by'] ?? null) === $r->by)->values();
+
+        if ($r->action === 'react') {
+            if ($previous && ($previous['emoji'] ?? null) === $r->emoji && ($previous['reaction'] ?? null) === $r->reaction) {
+                return;
+            }
+            $entry = ['by' => $r->by, 'emoji' => $r->emoji, 'reaction' => $r->reaction, 'reacted_at' => $r->timestamp];
+            $next = $others->push($entry)->all();
+            $event = ['action' => 'react', 'by' => $r->by, 'emoji' => $r->emoji, 'reaction' => $r->reaction];
+        } else {
+            if (! $previous) {
+                return;
+            }
+            $next = $others->all();
+            // Al quitarla Meta no dice cuál era: va la que teníamos
+            $event = ['action' => 'unreact', 'by' => $r->by, 'emoji' => $previous['emoji'] ?? null, 'reaction' => $previous['reaction'] ?? null];
+        }
+
+        $message->forceFill(['reactions' => $next ?: null])->save();
+        app(OutboundEventDispatcher::class)->messageReaction($message, $event);
     }
 
     protected function ingestInboundMessage(Channel $channel, NormalizedMessage $msg): void

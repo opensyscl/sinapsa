@@ -60,6 +60,16 @@ class OutboundEventDispatcher
         );
     }
 
+    /** `message.reaction`: alguien reaccionó a un mensaje o quitó su reacción. */
+    public function messageReaction(Message $message, array $reaction): void
+    {
+        $this->emit(
+            'message.reaction',
+            $message->workspace_id,
+            fn (Workspace $w) => $this->builder->forReaction($message, $w, $reaction),
+        );
+    }
+
     public function messageStatus(string $eventType, Message $message): void
     {
         $this->emit(

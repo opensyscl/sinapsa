@@ -225,7 +225,47 @@ Guarda `data.contact.id`: es a quién le respondes.
 | `message.received` | Llega un mensaje directo nuevo. |
 | `message.sent` | Instagram aceptó un mensaje tuyo. |
 | `message.failed` | No se pudo enviar; el motivo viene en `message.error_code` y `message.error_message`. |
+| `message.reaction` | Alguien reaccionó a un mensaje o quitó su reacción (ver abajo). |
 | `message.delivered` / `message.read` | Solo WhatsApp. Instagram no avisa entregas, y los "visto" todavía no los reenviamos. |
+
+**Reacciones**
+
+Cuando el contacto reacciona a un mensaje (tuyo o suyo), te llega `message.reaction` con el mismo cuerpo que `message.received` más `data.reaction`:
+
+```json
+{
+  "type": "message.reaction",
+  "data": {
+    "channel": { "id": 31, "type": "instagram", "display_name": "Instagram @tienda" },
+    "contact": { "id": 905, "name": "Ana Pérez" },
+    "conversation": { "id": 412, "external_thread_id": "1784...", "status": "open" },
+    "message": {
+      "id": 7782,
+      "direction": "outbound",
+      "body": "¡Hola Ana! Sí, enviamos a todo Chile.",
+      "reactions": [{ "by": "contact", "emoji": "❤️", "reaction": "love", "reacted_at": "2026-12-13T22:10:04+00:00" }]
+    },
+    "reaction": { "action": "react", "by": "contact", "emoji": "❤️", "reaction": "love" }
+  }
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `reaction.action` | `react` (reaccionó o cambió de reacción) o `unreact` (la quitó). |
+| `reaction.by` | `contact` si fue el cliente; `account` si fue la propia cuenta desde la app de Instagram. |
+| `reaction.emoji` / `reaction.reaction` | El emoji y su nombre según Meta (`love`, `like`, `laugh`, `wow`, `sad`, `angry`, `other`…). En `unreact` viene la que se quitó. |
+| `message.reactions` | Cómo quedó el mensaje: como máximo una reacción del contacto y una de la cuenta. |
+
+También ves `reactions` en `GET /api/v1/messages`. Casos:
+
+| Caso | Qué pasa |
+|---|---|
+| Reacciona | `message.reaction` con `action: "react"`. |
+| Cambia de emoji | `message.reaction` con `action: "react"` y el emoji nuevo; reemplaza al anterior. |
+| Quita la reacción | `message.reaction` con `action: "unreact"` y el emoji que tenía. |
+| Meta repite el aviso o quita una reacción que no estaba | No te llega nada. |
+| Reacciona a un mensaje anterior a conectar la cuenta | No te llega nada: Sinapsa no tiene ese mensaje. |
 
 **Tipos que puedes recibir** (`data.message.type`)
 
@@ -587,6 +627,7 @@ Todos los errores tienen la misma forma:
 | Caso | Qué pasa |
 |---|---|
 | Te escriben | `message.received`. |
+| Reaccionan a un mensaje | `message.reaction` (ver sección 5). |
 | Respondes dentro de 24 horas | `202` y luego `message.sent` (o `message.failed`). |
 | Respondes pasadas 24 horas | `400` con `outside_24h_window`; no se envía. |
 | Mandas un tipo que Instagram no acepta (audio, documento, plantilla…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image` o `video`. |

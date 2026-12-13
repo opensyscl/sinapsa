@@ -40,10 +40,12 @@ class Message extends Model
         'raw_payload',
         'error_code', 'error_message',
         'sent_at', 'delivered_at', 'read_at', 'failed_at',
+        'reactions',
     ];
 
     protected $casts = [
         'template_payload' => 'array',
+        'reactions' => 'array',
         'raw_payload' => 'array',
         'sent_at' => 'datetime',
         'delivered_at' => 'datetime',

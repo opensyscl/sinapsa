@@ -157,6 +157,22 @@
       .bubble.out { align-self: flex-end; background: var(--brand); color: #fff; border-color: var(--brand); }
       .bubble small { display: block; font-size: 11px; opacity: .7; margin-top: 2px; }
       .reply { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+      /* Comentarios de Instagram */
+      .posts { display: grid; gap: 16px; }
+      .post h2 { font-size: 14px; margin: 0; padding: 12px 16px; background: var(--raised); border-bottom: 1px solid var(--line); font-weight: 500; }
+      .cmt { padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+      .cmt:last-child { border-bottom: 0; }
+      .cmt.child { padding-left: 40px; background: var(--raised); }
+      .cmt.off .ctext { color: var(--muted); text-decoration: line-through; }
+      .cmt .who { display: flex; gap: 8px; align-items: baseline; }
+      .cmt .who b { font-weight: 500; }
+      .cmt .ctext { margin: 2px 0 6px; overflow-wrap: anywhere; }
+      .cmt .acts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+      .cmt .acts button { color: var(--brand); font-weight: 500; font-size: 13px; padding: 0; }
+      .cmt .acts button.danger { color: var(--bad); }
+      .cmt form { display: flex; gap: 8px; margin-top: 8px; }
+      .cmt form input { flex: 1; }
+      .cmt .note { margin-top: 8px; }
       @media (max-width: 720px) { .inbox { grid-template-columns: 1fr; } .convs { border-right: 0; border-bottom: 1px solid var(--line); max-height: 200px; } }
     </style>
   </head>
@@ -190,6 +206,7 @@
           <nav class="tabs" aria-label="Secciones">
             <button data-tab="agenda">Agenda</button>
             <button data-tab="mensajes">Mensajes</button>
+            <button data-tab="comentarios">Comentarios</button>
             <button data-tab="integraciones">Integraciones</button>
           </nav>
           <div class="who">
@@ -222,6 +239,26 @@
             <button class="btn ghost" id="edit-choice">Cambiar selección</button>
           </div>
           <div class="rows" id="integrations"></div>
+        </section>
+
+        <!-- Comentarios de Instagram -->
+        <section id="t-comentarios" class="hidden">
+          <div class="title-row">
+            <div>
+              <h1>Comentarios</h1>
+              <p class="muted" style="margin: 0" id="cmt-sub"></p>
+            </div>
+            <span class="muted small" id="cmt-sync"></span>
+          </div>
+
+          <div id="cmt-empty" class="card empty hidden">
+            <svg width="40" height="40"><use href="#i-cam" /></svg>
+            <h2 id="cmt-empty-title">Conecta tu Instagram</h2>
+            <p class="muted" id="cmt-empty-text">Los comentarios de tus publicaciones llegan aquí y los respondes sin salir de Web X.</p>
+            <button class="btn primary" id="cmt-connect">Conectar Instagram</button>
+          </div>
+
+          <div id="cmt-main" class="posts hidden"></div>
         </section>
 
         <!-- Mensajes de Instagram -->
@@ -418,13 +455,14 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const current = choosing || !me.wants ? "elegir" : tab;
-        for (const t of ["elegir", "integraciones", "mensajes", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        for (const t of ["elegir", "integraciones", "mensajes", "comentarios", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
         document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === current));
         if (current === "elegir") renderOptions();
         if (current === "integraciones") renderIntegrations();
         if (current === "agenda") renderAgenda();
         if (current === "mensajes") renderMessages();
+        if (current === "comentarios") renderComments();
       }
       document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; if (me.wants) choosing = false; show(); }));
 
@@ -519,11 +557,12 @@
       async function connect(types) {
         const r = await api("POST", "/api/connect-session", { types, name: me.name });
         if (!r.data.session_token) return alert(r.data.error?.message ?? "No se pudo iniciar la conexión");
-        const done = () => { tab = types.includes("instagram") ? "mensajes" : "agenda"; show(); };
+        const done = () => { tab = types.includes("instagram") ? (tab === "comentarios" ? "comentarios" : "mensajes") : "agenda"; show(); };
         Sinapsa.connect({ sessionToken: r.data.session_token, onSuccess: done, onCancel: () => show(), onError: (err) => { alert(err?.message ?? "Error al conectar"); show(); } });
       }
       $("agenda-connect").onclick = () => connect(["google_calendar"]);
       $("msg-connect").onclick = () => connect(["instagram"]);
+      $("cmt-connect").onclick = () => connect(["instagram"]);
 
       // ---------- Mensajes ----------
       // Web X no recibe webhooks en esta demo: pregunta a Sinapsa cada 5 s mientras la pestaña está abierta
@@ -604,6 +643,151 @@
         $("reply-msg").classList.add("hidden");
         $("reply-text").value = "";
         await loadMessages();
+      };
+
+      // ---------- Comentarios ----------
+      // Igual que los mensajes: sin webhooks en la demo, pregunta cada 5 s
+      let comments = [];
+      let openForm = null; // { id, kind: "reply" | "private" }
+      const cmtErrors = {}; // id → texto del último error de una acción
+
+      async function renderComments() {
+        $("cmt-sub").textContent = "Cargando…";
+        await loadChannels();
+        const ig = instagram();
+        const enabled = !!ig?.config?.comments_enabled;
+        $("cmt-empty").classList.toggle("hidden", !!ig && enabled);
+        $("cmt-main").classList.toggle("hidden", !ig || !enabled);
+        $("cmt-sync").textContent = "";
+        if (!ig) {
+          $("cmt-sub").textContent = "Aún no conectas tu Instagram.";
+          $("cmt-empty-title").textContent = "Conecta tu Instagram";
+          $("cmt-empty-text").textContent = "Los comentarios de tus publicaciones llegan aquí y los respondes sin salir de Web X.";
+          $("cmt-connect").textContent = "Conectar Instagram";
+          return;
+        }
+        if (!enabled) {
+          $("cmt-sub").textContent = `${ig.display_name} no tiene los comentarios activos.`;
+          $("cmt-empty-title").textContent = "Vuelve a conectar tu Instagram";
+          $("cmt-empty-text").textContent = "Conectaste la cuenta antes de que existieran los comentarios, o no aceptaste ese permiso. Al reconectar, Instagram te lo vuelve a pedir.";
+          $("cmt-connect").textContent = "Reconectar Instagram";
+          return;
+        }
+        $("cmt-sub").textContent = `Comentarios en las publicaciones de ${ig.display_name}. La respuesta privada se manda una vez por comentario y dentro de 7 días.`;
+        await loadComments();
+        poll = setInterval(loadComments, 5000);
+      }
+
+      async function loadComments() {
+        const ig = instagram();
+        if (!ig) return;
+        const r = await api("GET", `/api/channels/${ig.id}/comments`);
+        comments = (r.data.data ?? []).slice().reverse(); // de más viejo a más nuevo
+        $("cmt-sync").textContent = `Actualizado ${hhmm(new Date())}`;
+        // No redibujar mientras escribe una respuesta
+        if (!openForm || !document.activeElement?.closest?.("#cmt-main form")) renderCommentList();
+      }
+
+      const commentState = (c) => {
+        if (c.deleted) return "borrado";
+        if (c.direction === "outbound") return c.status === "failed" ? "no se publicó" : c.status === "queued" ? "publicando" : "publicado";
+        if (c.hidden) return "oculto";
+        return "";
+      };
+      const privateState = (c) => {
+        const p = c.private_reply;
+        if (!p) return "";
+        return p.status === "failed" ? "la respuesta privada no se envió" : p.status === "queued" ? "enviando respuesta privada" : "respondido por privado";
+      };
+
+      function commentHtml(c, child) {
+        const own = c.direction === "outbound";
+        const off = c.deleted || c.hidden;
+        const meta = [hhmm(c.commented_at ?? c.created_at), commentState(c), privateState(c)].filter(Boolean).join(" · ");
+        const err = cmtErrors[c.id] ?? (c.status === "failed" || c.private_reply?.status === "failed" ? c.error_message : null);
+        const canPrivate = !own && !c.deleted && !(c.private_reply && c.private_reply.status !== "failed");
+        const form = openForm?.id === c.id ? `
+          <form data-form="${c.id}">
+            <input required maxlength="${openForm.kind === "private" ? 1000 : 2200}" autocomplete="off"
+              placeholder="${openForm.kind === "private" ? `Mensaje directo para @${esc(c.author?.username ?? "")}` : "Responder en público…"}" />
+            <button class="btn primary">${openForm.kind === "private" ? "Enviar" : "Responder"}</button>
+            <button class="btn ghost" type="button" data-cancel>Cancelar</button>
+          </form>` : "";
+        return `<div class="cmt ${child ? "child" : ""} ${off ? "off" : ""}">
+          <div class="who"><b>${own ? "Tú" : "@" + esc(c.author?.username ?? "alguien")}</b><span class="small muted">${esc(meta)}</span></div>
+          <p class="ctext">${esc(c.text ?? "")}</p>
+          ${c.deleted ? "" : `<div class="acts">
+            ${c.external_id ? `<button data-act="reply" data-id="${c.id}">Responder</button>` : ""}
+            ${canPrivate ? `<button data-act="private" data-id="${c.id}">Responder por privado</button>` : ""}
+            ${own ? "" : `<button data-act="${c.hidden ? "unhide" : "hide"}" data-id="${c.id}">${c.hidden ? "Mostrar" : "Ocultar"}</button>`}
+            ${c.external_id ? `<button class="danger" data-act="delete" data-id="${c.id}">Borrar</button>` : ""}
+          </div>`}
+          ${form}
+          ${err ? `<div class="note bad">${esc(err)}</div>` : ""}
+        </div>`;
+      }
+
+      function renderCommentList() {
+        // Agrupado por publicación; las respuestas debajo de su comentario
+        const byExt = new Map(comments.filter((c) => c.external_id).map((c) => [c.external_id, c]));
+        const top = comments.filter((c) => !c.parent_external_id || !byExt.has(c.parent_external_id));
+        const childrenOf = (c) => comments.filter((x) => x.parent_external_id && x.parent_external_id === c.external_id);
+        const posts = new Map();
+        for (const c of top) {
+          const key = c.media?.id ?? "sin-publicacion";
+          if (!posts.has(key)) posts.set(key, { media: c.media, items: [] });
+          posts.get(key).items.push(c);
+        }
+        const kind = { FEED: "Publicación", REELS: "Reel", AD: "Anuncio", STORY: "Historia" };
+        $("cmt-main").innerHTML = [...posts.values()].reverse().map((p) => `
+          <div class="card post">
+            <h2>${p.media ? `${kind[p.media.type] ?? "Publicación"} ${esc(p.media.id)}` : "Publicación"}</h2>
+            ${p.items.map((c) => commentHtml(c, false) + childrenOf(c).map((x) => commentHtml(x, true)).join("")).join("")}
+          </div>`).join("") ||
+          `<div class="card empty"><p class="muted">Aún no hay comentarios. Comenta una publicación de tu cuenta desde otra cuenta de Instagram y aparecerá aquí.</p></div>`;
+      }
+
+      const CMT_ERRORS = {
+        private_reply_already_sent: "Ya le respondiste por privado: Instagram deja una sola vez por comentario.",
+        private_reply_window_expired: "Pasaron más de 7 días: Instagram ya no deja responder por privado este comentario.",
+        comments_not_enabled: "Tu cuenta no tiene los comentarios activos. Reconecta tu Instagram.",
+        channel_not_connected: "Tu Instagram está desconectado. Reconéctalo en Integraciones.",
+        comment_deleted: "Este comentario ya se borró.",
+        text_too_long: "El texto es demasiado largo.",
+      };
+
+      async function commentAction(id, act, text) {
+        const call =
+          act === "reply" ? ["POST", `/api/comments/${id}/reply`, { text }] :
+          act === "private" ? ["POST", `/api/comments/${id}/private-reply`, { text }] :
+          act === "hide" || act === "unhide" ? ["POST", `/api/comments/${id}/hide`, { hidden: act === "hide" }] :
+          ["DELETE", `/api/comments/${id}`];
+        const r = await api(...call);
+        if (r.ok) delete cmtErrors[id];
+        else cmtErrors[id] = CMT_ERRORS[r.data.error?.code] ?? r.data.error?.message ?? "No se pudo hacer";
+        openForm = r.ok ? null : openForm;
+        await loadComments();
+        renderCommentList();
+      }
+
+      $("cmt-main").onclick = (e) => {
+        if (e.target.closest("[data-cancel]")) { openForm = null; return renderCommentList(); }
+        const b = e.target.closest("[data-act]");
+        if (!b) return;
+        const id = Number(b.dataset.id);
+        const act = b.dataset.act;
+        if (act === "reply" || act === "private") { openForm = { id, kind: act }; renderCommentList(); return $("cmt-main").querySelector("form input")?.focus(); }
+        if (act === "delete" && !confirm("¿Borrar este comentario de Instagram? No se puede deshacer.")) return;
+        b.disabled = true;
+        commentAction(id, act);
+      };
+      $("cmt-main").onsubmit = (e) => {
+        e.preventDefault();
+        const f = e.target.closest("[data-form]");
+        const text = f.querySelector("input").value.trim();
+        if (!text) return;
+        f.querySelector("button").disabled = true;
+        commentAction(Number(f.dataset.form), openForm.kind === "private" ? "private" : "reply", text);
       };
 
       // ---------- Agenda ----------

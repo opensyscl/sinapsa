@@ -145,6 +145,38 @@ createServer(async (req, res) => {
       }
     }
 
+    // 5) Comentarios de una cuenta
+    const cc = url.pathname.match(/^\/api\/channels\/(\d+)\/comments$/);
+    if (cc && req.method === "GET") {
+      const id = cc[1];
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+      const path = `/comments?channel_id=${id}&limit=100`;
+      const r = await sinapsa("GET", path);
+      return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+    }
+
+    // 6) Acciones sobre un comentario: responder, responder por privado, ocultar, borrar
+    const ca = url.pathname.match(/^\/api\/comments\/(\d+)(?:\/(reply|private-reply|hide))?$/);
+    if (ca) {
+      const [, id, action] = ca;
+      const own = await sinapsa("GET", `/comments/${id}`);
+      if (own.status !== 200 || !(await ownChannel(own.data.channel_id, user))) return send(res, 404, { error: { message: "No es tuyo" } });
+
+      let call;
+      if (!action && req.method === "DELETE") call = { method: "DELETE", path: `/comments/${id}` };
+      else if (action === "hide" && req.method === "POST") {
+        const { hidden } = await readJson(req);
+        call = { method: "POST", path: `/comments/${id}/hide`, body: { hidden: !!hidden } };
+      } else if (action && req.method === "POST") {
+        const { text } = await readJson(req);
+        call = { method: "POST", path: `/comments/${id}/${action}`, body: { text: String(text ?? "").slice(0, 2200) } };
+      }
+      if (call) {
+        const r = await sinapsa(call.method, call.path, call.body);
+        return sendCall(res, { ...call, path: `/api/v1${call.path}` }, r);
+      }
+    }
+
     const m = url.pathname.match(/^\/api\/integrations\/(\d+)(?:\/(availability|events)(?:\/([\w-]+))?)?$/);
     if (m) {
       const [, id, action, eventId] = m;

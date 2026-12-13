@@ -100,6 +100,18 @@ En la ventana, el usuario elige:
 - **Continuar con Instagram**: entra con su usuario de Instagram. No necesita página de Facebook.
 - **Continuar con Facebook**: elige la página de Facebook vinculada a su Instagram.
 
+**Qué ve tu usuario.** Una ventana oscura con la inicial de tu app (sale del nombre de tu workspace) unida al logo de Instagram, y qué va a poder hacer tu app con su cuenta. Mientras termina en Instagram la ventana muestra que está esperando y se actualiza sola.
+
+**Cuándo se llama cada función**
+
+| Función | Cuándo |
+|---|---|
+| `onSuccess` | La cuenta quedó conectada. La ventana muestra "conectada" un momento y se cierra sola. |
+| `onCancel` | El usuario cerró la ventana o tocó "Ahora no" o "Cancelar". |
+| `onError` | Algo falló antes de poder mostrarlo en la ventana. |
+
+Si el usuario cancela dentro de Instagram o la conexión falla (por ejemplo, porque la cuenta es personal), la ventana **no se cierra**: le explica qué pasó y le deja intentar de nuevo. Si al final se rinde, recibes `onCancel`.
+
 `onSuccess` recibe:
 
 ```json
@@ -175,6 +187,8 @@ Cada mensaje directo nuevo llega a tu URL como `POST` con este cuerpo:
 ```
 
 Guarda `data.contact.id`: es a quién le respondes.
+
+**Solo mensajes entrantes.** `message.received` es únicamente lo que escribe el contacto. Los mensajes que manda la propia cuenta, desde tu app, desde Instagram o desde otra herramienta conectada a esa cuenta (por ejemplo un bot), no te llegan como `message.received`. Los que mandas por Sinapsa te llegan como `message.sent`.
 
 **Eventos**
 

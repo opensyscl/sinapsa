@@ -392,6 +392,7 @@ Todas responden `202` con el comentario y el resultado llega por webhook.
 |---|---|---|---|
 | `GET` | `/api/v1/comments` | | Lista. Filtra por `channel_id`, `media_id`, `status` y `direction`; se pagina con `meta.next_cursor` y `limit` (hasta 200). |
 | `GET` | `/api/v1/comments/{id}` | | Un comentario. |
+| `GET` | `/api/v1/channels/{id}/media` | | Publicaciones y reels de la cuenta (scope `channels:read`): `id`, `type`, `product_type`, `caption`, `media_url`, `thumbnail_url`, `permalink`, `comments_count`, `like_count` y `published_at`. Se pagina con `cursor` (de `meta.next_cursor`) y `limit` (hasta 50). Cruza `id` con `comment.media.id`. |
 | `POST` | `/api/v1/comments/{id}/reply` | `{ "text": "..." }` | Responde en público (hasta 2200 caracteres). Crea un comentario `outbound` en `queued`. |
 | `POST` | `/api/v1/comments/{id}/private-reply` | `{ "text": "..." }` | Le manda un mensaje directo a quien comentó (hasta 1000 caracteres). |
 | `POST` | `/api/v1/comments/{id}/hide` | `{ "hidden": true }` | Oculta (`true`) o vuelve a mostrar (`false`) un comentario de otra persona. |
@@ -430,6 +431,8 @@ curl -X POST https://api.sinapsahq.com/api/v1/comments/120/reply \
 | Instagram rechaza la acción (sin permiso, comentario que ya no existe…) | `comment.failed` con el código de Instagram, sin reintentos. |
 | Instagram no responde o pone un límite de uso | Sinapsa reintenta 4 veces en unos 13 minutos; si sigue fallando, `comment.failed` con `send_failed`. |
 | El comentario es de otra cuenta de Sinapsa | `403` con `not_found`. |
+| Pides las publicaciones y Instagram falla (token vencido, permiso quitado) | `502` con `instagram_error`; si la cuenta está en `error`, `422` con `channel_not_connected`. |
+| `comments_count` de una publicación no coincide con lo que tienes | Normal: Instagram cuenta todos; Sinapsa solo tiene los que llegaron desde que se conectó la cuenta. |
 
 ## 8. Errores
 

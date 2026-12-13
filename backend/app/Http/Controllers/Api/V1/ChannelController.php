@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Channels\ChannelAdapterRegistry;
 use App\Channels\Enums\ChannelType;
 use App\Channels\WhatsAppCloud\Services\MetaEmbeddedSignupService;
 use App\Channels\WhatsAppCloud\Services\WhatsAppTemplateSyncService;
@@ -14,6 +15,7 @@ use App\Models\Channel;
 use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 class ChannelController extends Controller
@@ -30,6 +32,42 @@ class ChannelController extends Controller
 
         return response()->json([
             'data' => ChannelResource::collection($channels),
+        ]);
+    }
+
+    /**
+     * GET /channels/{id}/media — publicaciones y reels de una cuenta de Instagram.
+     * Se piden a Instagram al momento (lectura, sin efectos) y se guardan 60 s.
+     */
+    public function media(Request $request, Channel $channel, ChannelAdapterRegistry $adapters): JsonResponse
+    {
+        if ($channel->workspace_id !== $request->user()->workspace_id) {
+            throw ApiException::permission('not_found', 'Channel not found in this workspace.');
+        }
+        if ($channel->type !== ChannelType::Instagram->value) {
+            throw ApiException::invalidRequest('channel_type_not_supported', 'Only Instagram channels have posts.');
+        }
+        if (! $channel->isConnected()) {
+            throw ApiException::invalidRequest('channel_not_connected', 'The channel is not connected. Ask the user to reconnect it.');
+        }
+
+        $limit = max(1, min((int) $request->integer('limit', 24), 50));
+        $after = $request->string('cursor')->toString() ?: null;
+
+        $result = Cache::remember(
+            "channel:{$channel->id}:media:{$limit}:" . md5((string) $after),
+            60,
+            fn () => $adapters->for($channel->type)->listMedia($channel, $limit, $after),
+        );
+        if (! $result['ok']) {
+            Cache::forget("channel:{$channel->id}:media:{$limit}:" . md5((string) $after));
+
+            throw new ApiException(ApiException::TYPE_API, 'instagram_error', 'Instagram did not return the posts: ' . ($result['error_message'] ?? $result['error_code']), status: 502);
+        }
+
+        return response()->json([
+            'data' => $result['data'],
+            'meta' => ['next_cursor' => $result['next_cursor']],
         ]);
     }
 

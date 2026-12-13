@@ -153,6 +153,60 @@ class InstagramAdapter implements ChannelAdapter
         return $this->failure($response);
     }
 
+    public const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,comments_count,like_count';
+
+    /**
+     * Publicaciones y reels de la cuenta, de la más nueva a la más vieja.
+     *
+     * @return array{ok: bool, data: array<int, array>, next_cursor: ?string, error_code: ?string, error_message: ?string}
+     */
+    public function listMedia(Channel $channel, int $limit = 24, ?string $after = null): array
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return ['ok' => false, 'data' => [], 'next_cursor' => null, 'error_code' => 'channel_no_token', 'error_message' => 'Channel sin access_token configurado.'];
+        }
+
+        $response = $this->graphFor($channel)->withAccessToken($token)
+            ->get("/{$channel->external_id}/media", array_filter([
+                'fields' => self::MEDIA_FIELDS,
+                'limit' => $limit,
+                'after' => $after,
+            ]));
+
+        if (! $response->successful()) {
+            $f = $this->failure($response);
+
+            return ['ok' => false, 'data' => [], 'next_cursor' => null, 'error_code' => $f->error_code, 'error_message' => $f->error_message];
+        }
+
+        $json = $response->json();
+        $data = collect((array) data_get($json, 'data', []))->map(fn (array $m) => [
+            'id' => (string) $m['id'],
+            'object' => 'media',
+            // IMAGE, VIDEO o CAROUSEL_ALBUM
+            'type' => $m['media_type'] ?? null,
+            // FEED, REELS, STORY o AD: el mismo valor que llega en comment.media.type
+            'product_type' => $m['media_product_type'] ?? null,
+            'caption' => $m['caption'] ?? null,
+            'media_url' => $m['media_url'] ?? null,
+            'thumbnail_url' => $m['thumbnail_url'] ?? null,
+            'permalink' => $m['permalink'] ?? null,
+            'comments_count' => $m['comments_count'] ?? null,
+            'like_count' => $m['like_count'] ?? null,
+            'published_at' => $m['timestamp'] ?? null,
+        ])->values()->all();
+
+        return [
+            'ok' => true,
+            'data' => $data,
+            // Solo hay más si Meta manda "next"
+            'next_cursor' => data_get($json, 'paging.next') ? data_get($json, 'paging.cursors.after') : null,
+            'error_code' => null,
+            'error_message' => null,
+        ];
+    }
+
     /** Inicio de sesión de Instagram → graph.instagram.com; con Facebook → graph.facebook.com */
     protected function graphFor(Channel $channel): MetaGraphClient
     {

@@ -356,4 +356,38 @@ class InstagramCommentsTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(['comment.failed'], $this->events());
     }
+
+    // ─── Publicaciones ───────────────────────────────────────────
+
+    public function test_media_lists_posts_of_the_account(): void
+    {
+        Http::fake(['*' => Http::response([
+            'data' => [['id' => 'm-9', 'caption' => 'Nuevo', 'media_type' => 'IMAGE', 'media_product_type' => 'FEED',
+                'media_url' => 'https://cdn.test/a.jpg', 'permalink' => 'https://instagram.com/p/x', 'timestamp' => '2026-12-13T10:00:00+0000', 'comments_count' => 3]],
+            'paging' => ['cursors' => ['after' => 'AFT'], 'next' => 'https://graph/next'],
+        ])]);
+
+        $this->getJson("/api/v1/channels/{$this->channel->id}/media", $this->api(['channels:read']))
+            ->assertOk()
+            ->assertJsonPath('data.0.id', 'm-9')
+            ->assertJsonPath('data.0.product_type', 'FEED')
+            ->assertJsonPath('data.0.comments_count', 3)
+            ->assertJsonPath('meta.next_cursor', 'AFT');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/178/media') && str_contains($r->url(), 'fields='));
+    }
+
+    public function test_media_errors(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => 190, 'message' => 'Token expired']], 400)]);
+        $other = Workspace::create(['slug' => 'otro', 'name' => 'Otro', 'status' => 'active']);
+
+        $this->getJson("/api/v1/channels/{$this->channel->id}/media", $this->api(['channels:read']))
+            ->assertStatus(502)->assertJsonPath('error.code', 'instagram_error');
+        $this->getJson("/api/v1/channels/{$this->channel->id}/media", $this->api(['channels:read'], $other))
+            ->assertNotFound();
+
+        $this->channel->forceFill(['status' => Channel::STATUS_ERROR])->save();
+        $this->getJson("/api/v1/channels/{$this->channel->id}/media", $this->api(['channels:read']))
+            ->assertStatus(422)->assertJsonPath('error.code', 'channel_not_connected');
+    }
 }

@@ -213,6 +213,10 @@ Route::middleware(['auth:api-token,sanctum', 'log.api', 'idempotency'])->prefix(
     Route::get('channels/{channel}', [ChannelController::class, 'show'])
         ->middleware('scope:channels:read')
         ->name('channels.show');
+    // Publicaciones y reels de una cuenta de Instagram
+    Route::get('channels/{channel}/media', [ChannelController::class, 'media'])
+        ->middleware('scope:channels:read')
+        ->name('channels.media');
 });
 
 /*

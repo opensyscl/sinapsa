@@ -145,7 +145,18 @@ createServer(async (req, res) => {
       }
     }
 
-    // 5) Comentarios de una cuenta
+    // 5) Publicaciones de una cuenta (se piden a Instagram por Sinapsa)
+    const mm = url.pathname.match(/^\/api\/channels\/(\d+)\/media$/);
+    if (mm && req.method === "GET") {
+      const id = mm[1];
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+      const cursor = url.searchParams.get("cursor");
+      const path = `/channels/${id}/media?limit=24${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const r = await sinapsa("GET", path);
+      return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+    }
+
+    // 5b) Comentarios de una cuenta
     const cc = url.pathname.match(/^\/api\/channels\/(\d+)\/comments$/);
     if (cc && req.method === "GET") {
       const id = cc[1];

@@ -113,7 +113,7 @@
       .ev .x { color: var(--brand-ink); opacity: .6; font-size: 13px; padding: 0 2px; align-self: flex-start; }
       .ev .x:hover { opacity: 1; }
       .ev.new { outline: 2px solid var(--brand); }
-      .ghost { position: absolute; left: 8px; right: 8px; border: 1.5px dashed var(--brand); border-radius: 8px; background: rgba(29, 78, 216, .06); pointer-events: none; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--brand-ink); }
+      div.ghost { position: absolute; left: 8px; right: 8px; border: 1.5px dashed var(--brand); border-radius: 8px; background: rgba(29, 78, 216, .06); pointer-events: none; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--brand-ink); }
       .now { position: absolute; left: -4px; right: 0; height: 0; border-top: 1.5px solid var(--bad); pointer-events: none; }
       .now::before { content: ""; position: absolute; left: -1px; top: -4.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
       .form { padding: 20px; display: grid; gap: 14px; position: sticky; top: 72px; }
@@ -157,9 +157,29 @@
       .bubble.out { align-self: flex-end; background: var(--brand); color: #fff; border-color: var(--brand); }
       .bubble small { display: block; font-size: 11px; opacity: .7; margin-top: 2px; }
       .reply { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+      /* Instagram: subsecciones */
+      .subtabs { display: flex; gap: 20px; margin: -8px 0 24px; }
+      .subtabs button { color: var(--muted); font-weight: 500; padding: 0; }
+      .subtabs button.on { color: var(--ink); font-weight: 700; }
+      /* Publicaciones */
+      .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+      .pcard { display: block; text-align: left; overflow: hidden; padding: 0; }
+      .pcard:hover { background: var(--raised); }
+      .pcard img, .pcard .noimg { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--active); }
+      .pcard .pbody { padding: 10px 12px 12px; }
+      .pcard .cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.9em; }
+      .pdetail { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
+      .pdetail .pmedia { overflow: hidden; }
+      .pdetail .pmedia img, .pdetail .pmedia video { display: block; width: 100%; background: var(--active); }
+      .pdetail .pmedia .pbody { padding: 12px 16px 16px; }
+      .pdetail .cap { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 8px; }
+      .phead { display: flex; gap: 12px; align-items: center; }
+      .phead img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; background: var(--active); }
+      .phead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      @media (max-width: 720px) { .pdetail { grid-template-columns: 1fr; } }
       /* Comentarios de Instagram */
       .posts { display: grid; gap: 16px; }
-      .post h2 { font-size: 14px; margin: 0; padding: 12px 16px; background: var(--raised); border-bottom: 1px solid var(--line); font-weight: 500; }
+      .post h2 { font-size: 14px; margin: 0; padding: 10px 16px; min-width: 0; background: var(--raised); border-bottom: 1px solid var(--line); font-weight: 500; }
       .cmt { padding: 12px 16px; border-bottom: 1px solid var(--rule); }
       .cmt:last-child { border-bottom: 0; }
       .cmt.child { padding-left: 40px; background: var(--raised); }
@@ -205,8 +225,7 @@
           <div class="mark"><svg width="28" height="28"><use href="#i-mark" /></svg> Web X</div>
           <nav class="tabs" aria-label="Secciones">
             <button data-tab="agenda">Agenda</button>
-            <button data-tab="mensajes">Mensajes</button>
-            <button data-tab="comentarios">Comentarios</button>
+            <button data-tab="instagram">Instagram</button>
             <button data-tab="integraciones">Integraciones</button>
           </nav>
           <div class="who">
@@ -239,6 +258,38 @@
             <button class="btn ghost" id="edit-choice">Cambiar selección</button>
           </div>
           <div class="rows" id="integrations"></div>
+        </section>
+
+        <!-- Instagram: Mensajes, Publicaciones y Comentarios -->
+        <nav class="subtabs hidden" id="ig-nav" aria-label="Instagram">
+          <button data-ig="mensajes">Mensajes</button>
+          <button data-ig="publicaciones">Publicaciones</button>
+          <button data-ig="comentarios">Comentarios</button>
+        </nav>
+
+        <!-- Publicaciones de Instagram -->
+        <section id="t-publicaciones" class="hidden">
+          <div class="title-row">
+            <div>
+              <h1 id="pub-title">Publicaciones</h1>
+              <p class="muted" style="margin: 0" id="pub-sub"></p>
+            </div>
+            <button class="btn ghost hidden" id="pub-back">Volver a publicaciones</button>
+          </div>
+
+          <div id="pub-empty" class="card empty hidden">
+            <svg width="40" height="40"><use href="#i-cam" /></svg>
+            <h2>Conecta tu Instagram</h2>
+            <p class="muted">Tus publicaciones y reels aparecen aquí, con sus comentarios.</p>
+            <button class="btn primary" id="pub-connect">Conectar Instagram</button>
+          </div>
+          <div id="pub-error" class="note bad hidden"></div>
+          <div id="pub-grid" class="pgrid hidden"></div>
+          <div style="text-align: center; margin-top: 16px"><button class="btn ghost hidden" id="pub-more">Ver más</button></div>
+          <div id="pub-detail" class="pdetail hidden">
+            <div class="card pmedia" id="pub-media"></div>
+            <div class="card post" id="post-comments"></div>
+          </div>
         </section>
 
         <!-- Comentarios de Instagram -->
@@ -385,6 +436,8 @@
       };
       let me = store.get();
       let tab = "agenda";
+      const IG_TABS = ["mensajes", "publicaciones", "comentarios"];
+      let igTab = "mensajes"; // la última subsección de Instagram que se abrió
       let choosing = false;
       let draft = [];
       let integrations = [];
@@ -455,16 +508,22 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const current = choosing || !me.wants ? "elegir" : tab;
-        for (const t of ["elegir", "integraciones", "mensajes", "comentarios", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
-        document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === current));
+        const inIg = IG_TABS.includes(current);
+        $("ig-nav").classList.toggle("hidden", !inIg);
+        if (inIg) igTab = current;
+        document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (inIg ? "instagram" : current)));
+        document.querySelectorAll("#ig-nav button").forEach((b) => b.classList.toggle("on", b.dataset.ig === current));
         if (current === "elegir") renderOptions();
         if (current === "integraciones") renderIntegrations();
         if (current === "agenda") renderAgenda();
         if (current === "mensajes") renderMessages();
         if (current === "comentarios") renderComments();
+        if (current === "publicaciones") renderPosts();
       }
-      document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; if (me.wants) choosing = false; show(); }));
+      document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab === "instagram" ? igTab : b.dataset.tab; if (me.wants) choosing = false; show(); }));
+      document.querySelectorAll("#ig-nav button").forEach((b) => (b.onclick = () => { tab = b.dataset.ig; if (tab === "publicaciones") openPost = null; show(); }));
 
       $("f-welcome").onsubmit = (e) => {
         e.preventDefault();
@@ -473,7 +532,7 @@
         store.set(me);
         show();
       };
-      $("logout").onclick = () => { localStorage.removeItem("webx"); me = null; integrations = []; channels = []; activeContact = null; show(); };
+      $("logout").onclick = () => { localStorage.removeItem("webx"); me = null; integrations = []; channels = []; activeContact = null; mediaList = []; mediaById.clear(); openPost = null; tab = "agenda"; show(); };
 
       // ---------- Elegir ----------
       function renderOptions() {
@@ -557,12 +616,13 @@
       async function connect(types) {
         const r = await api("POST", "/api/connect-session", { types, name: me.name });
         if (!r.data.session_token) return alert(r.data.error?.message ?? "No se pudo iniciar la conexión");
-        const done = () => { tab = types.includes("instagram") ? (tab === "comentarios" ? "comentarios" : "mensajes") : "agenda"; show(); };
+        const done = () => { tab = types.includes("instagram") ? (IG_TABS.includes(tab) ? tab : "mensajes") : "agenda"; show(); };
         Sinapsa.connect({ sessionToken: r.data.session_token, onSuccess: done, onCancel: () => show(), onError: (err) => { alert(err?.message ?? "Error al conectar"); show(); } });
       }
       $("agenda-connect").onclick = () => connect(["google_calendar"]);
       $("msg-connect").onclick = () => connect(["instagram"]);
       $("cmt-connect").onclick = () => connect(["instagram"]);
+      $("pub-connect").onclick = () => connect(["instagram"]);
 
       // ---------- Mensajes ----------
       // Web X no recibe webhooks en esta demo: pregunta a Sinapsa cada 5 s mientras la pestaña está abierta
@@ -674,6 +734,9 @@
           return;
         }
         $("cmt-sub").textContent = `Comentarios en las publicaciones de ${ig.display_name}. La respuesta privada se manda una vez por comentario y dentro de 7 días.`;
+        // Para mostrar la foto y el texto de cada publicación arriba de sus comentarios
+        if (!mediaList.length) await loadMedia().catch(() => {});
+        $("pub-error").classList.add("hidden");
         await loadComments();
         poll = setInterval(loadComments, 5000);
       }
@@ -685,7 +748,7 @@
         comments = (r.data.data ?? []).slice().reverse(); // de más viejo a más nuevo
         $("cmt-sync").textContent = `Actualizado ${hhmm(new Date())}`;
         // No redibujar mientras escribe una respuesta
-        if (!openForm || !document.activeElement?.closest?.("#cmt-main form")) renderCommentList();
+        if (!openForm || !document.activeElement?.closest?.("#cmt-main form, #post-comments form")) renderCommentList();
       }
 
       const commentState = (c) => {
@@ -738,13 +801,24 @@
           if (!posts.has(key)) posts.set(key, { media: c.media, items: [] });
           posts.get(key).items.push(c);
         }
-        const kind = { FEED: "Publicación", REELS: "Reel", AD: "Anuncio", STORY: "Historia" };
-        $("cmt-main").innerHTML = [...posts.values()].reverse().map((p) => `
-          <div class="card post">
-            <h2>${p.media ? `${kind[p.media.type] ?? "Publicación"} ${esc(p.media.id)}` : "Publicación"}</h2>
-            ${p.items.map((c) => commentHtml(c, false) + childrenOf(c).map((x) => commentHtml(x, true)).join("")).join("")}
-          </div>`).join("") ||
+        const thread = (items) => items.map((c) => commentHtml(c, false) + childrenOf(c).map((x) => commentHtml(x, true)).join("")).join("");
+        $("cmt-main").innerHTML = [...posts.values()].reverse().map((p) => {
+          const known = p.media && mediaById.get(p.media.id);
+          const label = known?.caption?.trim() || `${KIND[p.media?.type] ?? "Publicación"} ${p.media?.id ?? ""}`;
+          return `<div class="card post">
+            <h2 class="phead">${known ? `<img src="${esc(thumbOf(known))}" alt="" referrerpolicy="no-referrer" />` : ""}<span>${esc(label)}</span>
+              ${p.media ? `<button class="btn text" data-open-post="${esc(p.media.id)}" style="margin-left: auto">Ver publicación</button>` : ""}</h2>
+            ${thread(p.items)}
+          </div>`;
+        }).join("") ||
           `<div class="card empty"><p class="muted">Aún no hay comentarios. Comenta una publicación de tu cuenta desde otra cuenta de Instagram y aparecerá aquí.</p></div>`;
+
+        // Detalle de una publicación: solo sus comentarios
+        if (openPost) {
+          const mine = top.filter((c) => c.media?.id === openPost.id);
+          $("post-comments").innerHTML = `<h2>Comentarios en Sinapsa</h2>` + (thread(mine) ||
+            `<p class="muted" style="padding: 16px">Aún no llegan comentarios de esta publicación. Solo aparecen los que se escriben desde que conectaste la cuenta.</p>`);
+        }
       }
 
       const CMT_ERRORS = {
@@ -770,25 +844,123 @@
         renderCommentList();
       }
 
-      $("cmt-main").onclick = (e) => {
+      function onCommentClick(e) {
+        const op = e.target.closest("[data-open-post]");
+        if (op) { tab = "publicaciones"; openPost = mediaById.get(op.dataset.openPost) ?? { id: op.dataset.openPost }; return show(); }
         if (e.target.closest("[data-cancel]")) { openForm = null; return renderCommentList(); }
         const b = e.target.closest("[data-act]");
         if (!b) return;
         const id = Number(b.dataset.id);
         const act = b.dataset.act;
-        if (act === "reply" || act === "private") { openForm = { id, kind: act }; renderCommentList(); return $("cmt-main").querySelector("form input")?.focus(); }
+        if (act === "reply" || act === "private") { openForm = { id, kind: act }; renderCommentList(); return e.currentTarget.querySelector("form input")?.focus(); }
         if (act === "delete" && !confirm("¿Borrar este comentario de Instagram? No se puede deshacer.")) return;
         b.disabled = true;
         commentAction(id, act);
-      };
-      $("cmt-main").onsubmit = (e) => {
+      }
+      function onCommentSubmit(e) {
         e.preventDefault();
         const f = e.target.closest("[data-form]");
         const text = f.querySelector("input").value.trim();
         if (!text) return;
         f.querySelector("button").disabled = true;
         commentAction(Number(f.dataset.form), openForm.kind === "private" ? "private" : "reply", text);
+      }
+      for (const box of ["cmt-main", "post-comments"]) { $(box).onclick = onCommentClick; $(box).onsubmit = onCommentSubmit; }
+
+      // ---------- Publicaciones ----------
+      // Se piden a Instagram a través de Sinapsa (GET /api/v1/channels/{id}/media)
+      const KIND = { FEED: "Publicación", REELS: "Reel", AD: "Anuncio", STORY: "Historia" };
+      const mediaById = new Map();
+      let mediaList = [];
+      let mediaCursor = null;
+      let openPost = null;
+      const thumbOf = (m) => (m.type === "VIDEO" ? m.thumbnail_url : m.media_url) || m.thumbnail_url || "";
+      const fecha = (d) => new Date(d).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
+
+      async function loadMedia(more = false) {
+        const ig = instagram();
+        if (!ig) return false;
+        const r = await api("GET", `/api/channels/${ig.id}/media${more && mediaCursor ? `?cursor=${encodeURIComponent(mediaCursor)}` : ""}`);
+        if (!r.ok) {
+          $("pub-error").textContent = r.data.error?.code === "channel_not_connected"
+            ? "Tu Instagram está desconectado. Reconéctalo en Integraciones."
+            : `Instagram no devolvió tus publicaciones. ${r.data.error?.message ?? ""}`;
+          $("pub-error").classList.remove("hidden");
+          return false;
+        }
+        $("pub-error").classList.add("hidden");
+        const page = r.data.data ?? [];
+        mediaList = more ? mediaList.concat(page) : page;
+        for (const m of page) mediaById.set(m.id, m);
+        mediaCursor = r.data.meta?.next_cursor ?? null;
+        return true;
+      }
+
+      async function renderPosts() {
+        $("pub-sub").textContent = "Cargando…";
+        await loadChannels();
+        const ig = instagram();
+        $("pub-empty").classList.toggle("hidden", !!ig);
+        for (const id of ["pub-grid", "pub-detail", "pub-more", "pub-back", "pub-error"]) $(id).classList.add("hidden");
+        if (!ig) { $("pub-sub").textContent = "Aún no conectas tu Instagram."; return; }
+        if (!mediaList.length || !openPost) await loadMedia();
+        if (ig.config?.comments_enabled) await loadComments();
+        if (openPost) return renderPostDetail();
+        $("pub-title").textContent = "Publicaciones";
+        $("pub-sub").textContent = `Publicaciones y reels de ${ig.display_name}. Abre una para ver y responder sus comentarios.`;
+        renderGrid();
+      }
+
+      function renderGrid() {
+        const inSinapsa = (id) => comments.filter((c) => c.media?.id === id && c.direction === "inbound").length;
+        $("pub-grid").innerHTML = mediaList.map((m) => `
+          <button class="card pcard" data-post="${esc(m.id)}">
+            ${thumbOf(m) ? `<img src="${esc(thumbOf(m))}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : `<div class="noimg"></div>`}
+            <div class="pbody">
+              <div class="cap">${esc(m.caption || "Sin texto")}</div>
+              <div class="small muted">${KIND[m.product_type] ?? "Publicación"} · ${m.published_at ? fecha(m.published_at) : ""}</div>
+              <div class="small muted">${m.comments_count ?? 0} comentarios${inSinapsa(m.id) ? ` · ${inSinapsa(m.id)} en Sinapsa` : ""}</div>
+            </div>
+          </button>`).join("") ||
+          `<div class="card empty" style="grid-column: 1 / -1"><p class="muted">Esta cuenta aún no tiene publicaciones.</p></div>`;
+        $("pub-grid").classList.toggle("hidden", !$("pub-error").classList.contains("hidden") && !mediaList.length);
+        $("pub-more").classList.toggle("hidden", !mediaCursor);
+      }
+
+      function renderPostDetail() {
+        const m = openPost;
+        const ig = instagram();
+        $("pub-title").textContent = KIND[m.product_type] ?? "Publicación";
+        $("pub-sub").textContent = m.published_at ? `Publicada el ${fecha(m.published_at)}` : "";
+        $("pub-back").classList.remove("hidden");
+        $("pub-detail").classList.remove("hidden");
+        const visual = m.type === "VIDEO" && m.media_url
+          ? `<video src="${esc(m.media_url)}" poster="${esc(m.thumbnail_url ?? "")}" controls playsinline preload="none"></video>`
+          : thumbOf(m) ? `<img src="${esc(thumbOf(m))}" alt="" referrerpolicy="no-referrer" />` : "";
+        $("pub-media").innerHTML = `${visual}
+          <div class="pbody">
+            <p class="cap">${esc(m.caption || "Sin texto")}</p>
+            <div class="small muted">${m.comments_count ?? 0} comentarios · ${m.like_count ?? 0} me gusta</div>
+            ${m.permalink ? `<a class="btn text" style="padding: 0; margin-top: 8px" href="${esc(m.permalink)}" target="_blank" rel="noopener">Ver en Instagram</a>` : ""}
+          </div>`;
+        if (!ig.config?.comments_enabled) {
+          $("post-comments").innerHTML = `<h2>Comentarios</h2><div class="empty"><p class="muted">Tu cuenta no tiene los comentarios activos. Al reconectar, Instagram te pide ese permiso.</p><button class="btn primary" data-reconnect>Reconectar Instagram</button></div>`;
+          return;
+        }
+        renderCommentList();
+        clearInterval(poll);
+        poll = setInterval(loadComments, 5000);
+      }
+
+      $("pub-grid").onclick = (e) => {
+        const b = e.target.closest("[data-post]");
+        if (!b) return;
+        openPost = mediaById.get(b.dataset.post);
+        renderPosts();
       };
+      $("pub-back").onclick = () => { openPost = null; clearInterval(poll); renderPosts(); };
+      $("pub-more").onclick = async () => { $("pub-more").disabled = true; await loadMedia(true); $("pub-more").disabled = false; renderGrid(); };
+      $("post-comments").addEventListener("click", (e) => { if (e.target.closest("[data-reconnect]")) connect(["instagram"]); });
 
       // ---------- Agenda ----------
       async function renderAgenda() {

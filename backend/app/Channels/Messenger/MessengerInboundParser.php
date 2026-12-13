@@ -38,6 +38,11 @@ class MessengerInboundParser
             $channelExternalId ??= isset($entry['id']) ? (string) $entry['id'] : null;
 
             foreach ($entry['messaging'] ?? [] as $event) {
+                // Eco de un mensaje que mandó la propia cuenta (desde Sinapsa u otra app): no es entrante
+                if (! empty($event['message']['is_echo'])) {
+                    continue;
+                }
+
                 if (! empty($event['message'])) {
                     $messages[] = $this->parseMessageEvent($event);
                 }

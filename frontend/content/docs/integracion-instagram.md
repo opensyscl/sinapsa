@@ -196,8 +196,22 @@ Guarda `data.contact.id`: es a quién le respondes.
 |---|---|
 | `message.received` | Llega un mensaje directo nuevo. |
 | `message.sent` | Instagram aceptó un mensaje tuyo. |
-| `message.delivered` / `message.read` | Se entregó o se leyó. |
 | `message.failed` | No se pudo enviar; el motivo viene en `message.error_code` y `message.error_message`. |
+| `message.delivered` / `message.read` | Solo WhatsApp. Instagram no avisa entregas, y los "visto" todavía no los reenviamos. |
+
+**Tipos que puedes recibir** (`data.message.type`)
+
+| `type` | Qué es |
+|---|---|
+| `text` | Texto. Viene en `body`. |
+| `image` | Foto. También llegan como `image` las respuestas y menciones en historias, las publicaciones compartidas y los reels; el enlace viene en `media_url`. |
+| `video`, `audio` | Video o nota de voz, en `media_url`. |
+| `document` | Archivo, en `media_url`. |
+| `unknown` | Algo que no reconocemos. Muéstralo como "mensaje no soportado". |
+
+Las reacciones (corazones) y los mensajes que el contacto borra todavía no se reenvían.
+
+Los enlaces de `media_url` son de Instagram y vencen en unos días: si necesitas el archivo, descárgalo al recibirlo.
 
 **Encabezados**
 
@@ -303,7 +317,45 @@ Todos los errores tienen la misma forma:
 
 **Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
 
-## 8. Lista para salir a producción
+## 8. Todos los casos
+
+**Al conectar**
+
+| Caso | Qué pasa | Qué hace tu app |
+|---|---|---|
+| Conecta bien | `onSuccess` con `channel_id`. | Guarda el `channel_id` con tu usuario. |
+| Cierra la ventana o toca "Ahora no" | `onCancel`. | Nada; puede volver a tocar Conectar. |
+| Cancela dentro de Instagram | La ventana vuelve a las opciones; no te llega nada todavía. | Esperar. Si al final cierra, `onCancel`. |
+| Su cuenta es personal o falla Meta | La ventana explica el problema y ofrece "Probar de nuevo". | Esperar `onSuccess` u `onCancel`. |
+| El navegador bloquea la ventana emergente | La conexión sigue en la misma pestaña y vuelve a tu `return_url` con `sinapsa_status`. | Leer `sinapsa_status` y `sinapsa_channel_id` de la URL. |
+| La sesión venció (15 minutos) o ya se usó | La ventana dice "Este enlace ya no sirve". | Crear una sesión nueva en cada clic. |
+| Conecta otra vez la **misma** cuenta | Se reutiliza el **mismo** `channel_id`, vuelve a `connected` con token nuevo. | Nada especial. |
+| Conecta una cuenta **distinta** | Se crea otro canal con otro `channel_id`. | Si solo permites una por usuario, filtra por `end_user_id`. |
+
+**Después de conectar**
+
+| Caso | Qué pasa | Qué hace tu app |
+|---|---|---|
+| Pasan 60 días | Sinapsa renueva el token sola. | Nada. |
+| Falla la renovación, cambió la contraseña o quitó el permiso en Instagram | La cuenta pasa a `status: "error"` y los envíos fallan con `message.failed`. | Mostrar "Reconectar Instagram" y abrir una sesión nueva. |
+| La desconectan desde el panel de Sinapsa | `status: "disconnected"`; ya no llegan ni salen mensajes. | Mostrarla como desconectada. Por API todavía no se puede desconectar. |
+
+**Mensajes**
+
+| Caso | Qué pasa |
+|---|---|
+| Te escriben | `message.received`. |
+| Respondes dentro de 24 horas | `202` y luego `message.sent` (o `message.failed`). |
+| Respondes pasadas 24 horas | `400` con `outside_24h_window`; no se envía. |
+| Mandas un tipo que Instagram no acepta (audio, documento, plantilla…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image` o `video`. |
+| La cuenta está en `error` o desconectada | `message.failed` con `error_code: "channel_not_connected"`. |
+| Instagram rechaza el mensaje | `message.failed` con el código y el motivo de Instagram. |
+| Instagram no responde | Sinapsa reintenta 4 veces en unos 13 minutos; si sigue fallando, `message.failed` con `error_code: "send_failed"`. |
+| Respondes desde la app de Instagram o desde otro bot conectado | No te llega nada: solo recibes lo que escribe el contacto. |
+| Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
+| Tu webhook falla o tarda más de 10 segundos | Sinapsa reintenta; puedes reenviar a mano desde el panel. |
+
+## 9. Lista para salir a producción
 
 - [ ] Clave `sk_live_…` solo en el backend, con los scopes justos.
 - [ ] Webhook con la firma verificada y deduplicación por `X-Sinapsa-Event-Id`.

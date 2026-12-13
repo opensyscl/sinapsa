@@ -4,16 +4,20 @@ namespace App\Jobs;
 
 use App\Channels\ChannelAdapterRegistry;
 use App\Channels\DTO\NormalizedContact;
+use App\Channels\DTO\NormalizedMedia;
 use App\Channels\DTO\NormalizedMessage;
 use App\Channels\Enums\ChannelType;
 use App\Channels\Enums\MessageDirection;
 use App\Channels\Enums\MessageType;
 use App\Models\Message;
 use App\Models\UsageMeter;
+use App\Webhooks\OutboundEventDispatcher;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable as QueueableTrait;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
+use Throwable;
 
 /**
  * Worker que envía un Message ya persistido (status='queued') a través del adapter.
@@ -54,12 +58,7 @@ class SendOutboundMessage implements ShouldQueue
 
         $channel = $message->channel;
         if (! $channel || ! $channel->isConnected()) {
-            $message->forceFill([
-                'status' => Message::STATUS_FAILED,
-                'failed_at' => now(),
-                'error_code' => 'channel_not_connected',
-                'error_message' => 'El canal no está conectado.',
-            ])->save();
+            $this->markFailed($message, 'channel_not_connected', 'El canal no está conectado.');
 
             return;
         }
@@ -67,7 +66,14 @@ class SendOutboundMessage implements ShouldQueue
         $adapter = $adapters->for($channel->type);
         $normalized = $this->buildNormalized($message);
 
-        $result = $adapter->send($channel, $normalized);
+        try {
+            $result = $adapter->send($channel, $normalized);
+        } catch (InvalidArgumentException $e) {
+            // El canal no admite este tipo (p. ej. audio en Instagram): reintentar no sirve
+            $this->markFailed($message, 'unsupported_message_type', $e->getMessage());
+
+            return;
+        }
 
         if ($result->success) {
             $message->forceFill([
@@ -94,12 +100,7 @@ class SendOutboundMessage implements ShouldQueue
         // Si es un error que no tiene sentido reintentar (4xx que no sea 429),
         // marca failed definitivo. Para 429/5xx Laravel reintentará por nosotros.
         if ($this->isPermanentError($result->error_code)) {
-            $message->forceFill([
-                'status' => Message::STATUS_FAILED,
-                'failed_at' => now(),
-                'error_code' => $result->error_code,
-                'error_message' => $result->error_message,
-            ])->save();
+            $this->markFailed($message, (string) $result->error_code, $result->error_message);
 
             return;
         }
@@ -107,6 +108,30 @@ class SendOutboundMessage implements ShouldQueue
         throw new \RuntimeException(
             "Meta send failed [{$result->error_code}]: {$result->error_message}"
         );
+    }
+
+    /** Se agotaron los reintentos: el mensaje no puede quedarse en cola para siempre. */
+    public function failed(?Throwable $e): void
+    {
+        $message = Message::withoutGlobalScopes()->find($this->messageId);
+        if (! $message || in_array($message->status, [Message::STATUS_SENT, Message::STATUS_DELIVERED, Message::STATUS_READ, Message::STATUS_FAILED], true)) {
+            return;
+        }
+
+        $this->markFailed($message, 'send_failed', $e?->getMessage() ?? 'No se pudo enviar el mensaje.');
+    }
+
+    /** Marca el mensaje como fallido y avisa al webhook del cliente con message.failed. */
+    protected function markFailed(Message $message, string $code, ?string $error): void
+    {
+        $message->forceFill([
+            'status' => Message::STATUS_FAILED,
+            'failed_at' => now(),
+            'error_code' => $code,
+            'error_message' => $error,
+        ])->save();
+
+        app(OutboundEventDispatcher::class)->messageStatus('message.failed', $message);
     }
 
     protected function buildNormalized(Message $message): NormalizedMessage
@@ -127,6 +152,12 @@ class SendOutboundMessage implements ShouldQueue
             timestamp: now()->toIso8601String(),
             client_idempotency_key: $message->client_idempotency_key,
             body: $message->body,
+            media: $message->media_url ? new NormalizedMedia(
+                external_id: '',
+                mime_type: $message->media_mime,
+                caption: $message->body,
+                url: $message->media_url,
+            ) : null,
             template_name: $message->template_name,
             template_language: data_get($message->template_payload, 'language'),
             template_components: data_get($message->template_payload, 'components'),

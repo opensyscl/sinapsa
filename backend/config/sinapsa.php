@@ -34,8 +34,13 @@ return [
         'scopes' => [
             'instagram_business_basic',
             'instagram_business_manage_messages',
-            'instagram_business_manage_comments',
         ],
+        // Comentarios: pedir instagram_business_manage_comments antes de que Meta lo apruebe
+        // hace fallar el alta de cuentas nuevas para todos (lección de Wasin). Con la app en
+        // modo desarrollo (solo testers) se puede prender; al publicarla, apagar hasta la aprobación.
+        // Las cuentas ya conectadas tienen que volver a conectar para recibir el permiso.
+        'comments_enabled' => (bool) env('INSTAGRAM_COMMENTS_ENABLED', false),
+        'comments_scope' => 'instagram_business_manage_comments',
     ],
 
     'google' => [

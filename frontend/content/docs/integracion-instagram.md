@@ -41,7 +41,7 @@ Hay dos tramos. Tu usuario le da permisos a **Sinapsa** en la ventana de Instagr
 |---|---|---|
 | `instagram_business_basic` | Ver el usuario, el nombre, la foto y el tipo de cuenta. | En uso |
 | `instagram_business_manage_messages` | Leer y responder los mensajes directos. | En uso |
-| `instagram_business_manage_comments` | Leer y responder comentarios y menciones. | Se pide; los comentarios llegan pronto |
+| `instagram_business_manage_comments` | Leer, responder, ocultar y borrar comentarios. | En uso cuando Sinapsa tiene los comentarios activos (ver sección 7) |
 
 **Con "Continuar con Facebook"**
 
@@ -325,7 +325,113 @@ Respuesta `202`: el mensaje queda en cola y el resultado te llega por webhook (`
 
 Para leer el historial: `GET /api/v1/messages?conversation_id=412` (también filtra por `contact_id`, `direction` y `status`; se pagina con `meta.next_cursor`).
 
-## 7. Errores
+## 7. Comentarios
+
+Con los comentarios activos, Sinapsa te avisa cada comentario nuevo en las publicaciones y reels de la cuenta, y puedes responderlo en público, responderlo por mensaje directo, ocultarlo o borrarlo.
+
+**Requisitos**
+
+- Tu clave necesita `comments:read` para leer y `comments:write` para actuar.
+- Tu webhook tiene que escuchar `comment.*` (o los eventos sueltos).
+- La cuenta tiene que haber aceptado el permiso de comentarios al conectar. Las cuentas conectadas antes de que Sinapsa activara los comentarios tienen que **reconectar**. En `GET /api/v1/channels/{id}` lo ves en `channel.config.comments_enabled`. Si es `false`, las acciones responden `403` con `comments_not_enabled`.
+- Sinapsa solo pide ese permiso cuando Meta lo aprobó para la app. Mientras no esté aprobado, no te llegan comentarios y las acciones responden `comments_not_enabled`.
+
+**Comentario nuevo**
+
+```json
+{
+  "id": "evt_01JF3R2M4X8C9V0B1N2M3Q4W5E",
+  "type": "comment.received",
+  "workspace_id": 4,
+  "occurred_at": "2026-12-13T18:02:11+00:00",
+  "data": {
+    "action": "received",
+    "channel": { "id": 31, "type": "instagram", "display_name": "Instagram @tienda" },
+    "comment": {
+      "id": 120,
+      "object": "comment",
+      "channel_id": 31,
+      "direction": "inbound",
+      "status": "received",
+      "external_id": "17900000000000001",
+      "parent_id": null,
+      "parent_external_id": null,
+      "media": { "id": "17800000000000009", "type": "FEED" },
+      "author": { "id": "1510000000", "username": "ana" },
+      "text": "¿Precio?",
+      "hidden": false,
+      "deleted": false,
+      "private_reply": null,
+      "error_code": null,
+      "error_message": null,
+      "commented_at": "2026-12-13T18:02:10+00:00",
+      "created_at": "2026-12-13T18:02:11+00:00"
+    },
+    "parent": null
+  }
+}
+```
+
+Si es una respuesta dentro de un hilo, `parent_external_id` trae el comentario de arriba y `parent` viene con ese comentario si Sinapsa lo tiene. Los comentarios que escribe la propia cuenta no te llegan como `comment.received`.
+
+**Eventos**
+
+| Evento | Cuándo |
+|---|---|
+| `comment.received` | Alguien comentó una publicación o un reel de la cuenta. |
+| `comment.sent` | Se publicó tu respuesta pública (`action: "reply"`) o se mandó tu respuesta privada (`action: "private_reply"`). |
+| `comment.hidden` / `comment.unhidden` | El comentario quedó oculto o volvió a verse. |
+| `comment.deleted` | El comentario se borró. |
+| `comment.failed` | Instagram rechazó la acción; `data.action` dice cuál y el motivo viene en `comment.error_code` y `comment.error_message`. |
+
+**Acciones**
+
+Todas responden `202` con el comentario y el resultado llega por webhook.
+
+| Método | Ruta | Cuerpo | Qué hace |
+|---|---|---|---|
+| `GET` | `/api/v1/comments` | | Lista. Filtra por `channel_id`, `media_id`, `status` y `direction`; se pagina con `meta.next_cursor` y `limit` (hasta 200). |
+| `GET` | `/api/v1/comments/{id}` | | Un comentario. |
+| `POST` | `/api/v1/comments/{id}/reply` | `{ "text": "..." }` | Responde en público (hasta 2200 caracteres). Crea un comentario `outbound` en `queued`. |
+| `POST` | `/api/v1/comments/{id}/private-reply` | `{ "text": "..." }` | Le manda un mensaje directo a quien comentó (hasta 1000 caracteres). |
+| `POST` | `/api/v1/comments/{id}/hide` | `{ "hidden": true }` | Oculta (`true`) o vuelve a mostrar (`false`) un comentario de otra persona. |
+| `DELETE` | `/api/v1/comments/{id}` | | Borra el comentario. |
+
+```bash
+curl -X POST https://api.sinapsahq.com/api/v1/comments/120/reply \
+  -H "Authorization: Bearer sk_live_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: respuesta-120" \
+  -d '{ "text": "¡Hola Ana! Te escribimos por privado." }'
+```
+
+**Reglas de Instagram**
+
+- Las respuestas tienen un solo nivel: si respondes a una respuesta, la tuya queda bajo el comentario de arriba.
+- La respuesta privada se puede mandar **una vez** por comentario y dentro de **7 días**. Si quien comentó contesta, sigue como conversación normal y te llega como `message.received`.
+- Solo puedes ocultar comentarios de otras personas. Borrar sirve para los de otras personas en tus publicaciones y para tus respuestas.
+
+**Todos los casos**
+
+| Caso | Qué pasa |
+|---|---|
+| Alguien comenta | `comment.received`. Si Meta repite el aviso, no te llega dos veces. |
+| La cuenta comenta en su propia publicación | No te llega nada. |
+| Respondes en público | `202` y luego `comment.sent` (o `comment.failed`). |
+| Respondes a una respuesta | Se publica bajo el comentario de arriba. |
+| Respondes por privado | `202` y luego `comment.sent` con `action: "private_reply"` (o `comment.failed`). |
+| Respondes por privado otra vez | `409` con `private_reply_already_sent`. Si la anterior falló, sí puedes reintentar. |
+| Respondes por privado pasados 7 días | `422` con `private_reply_window_expired`. |
+| Ocultas o respondes por privado un comentario tuyo | `422` con `comment_not_inbound`. |
+| Actúas sobre un comentario borrado | `422` con `comment_deleted`. |
+| Texto vacío o muy largo | `422` con `missing_text` o `text_too_long`. |
+| La cuenta no aceptó el permiso de comentarios | `403` con `comments_not_enabled`. Pídele que reconecte. |
+| La cuenta está en `error` o desconectada | `422` con `channel_not_connected`; si pasa con la acción ya en cola, `comment.failed` con ese código. |
+| Instagram rechaza la acción (sin permiso, comentario que ya no existe…) | `comment.failed` con el código de Instagram, sin reintentos. |
+| Instagram no responde o pone un límite de uso | Sinapsa reintenta 4 veces en unos 13 minutos; si sigue fallando, `comment.failed` con `send_failed`. |
+| El comentario es de otra cuenta de Sinapsa | `403` con `not_found`. |
+
+## 8. Errores
 
 Todos los errores tienen la misma forma:
 
@@ -343,7 +449,7 @@ Todos los errores tienen la misma forma:
 
 **Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
 
-## 8. Todos los casos
+## 9. Todos los casos
 
 **Al conectar**
 
@@ -381,12 +487,13 @@ Todos los errores tienen la misma forma:
 | Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
 | Tu webhook falla o tarda más de 10 segundos | Sinapsa reintenta; puedes reenviar a mano desde el panel. |
 
-## 9. Lista para salir a producción
+## 10. Lista para salir a producción
 
 - [ ] Clave `sk_live_…` solo en el backend, con los scopes justos.
 - [ ] Webhook con la firma verificada y deduplicación por `X-Sinapsa-Event-Id`.
 - [ ] `channel_id` guardado junto a tu usuario (o `end_user_id` en cada sesión).
 - [ ] Manejo de `status: "error"`: mostrar "Reconectar Instagram" y crear una sesión nueva.
 - [ ] Respuestas dentro de la ventana de 24 horas.
+- [ ] Si usas comentarios: scopes `comments:read` y `comments:write`, webhook con `comment.*` y manejo de `comments_not_enabled` (pedir reconectar).
 
-**Próximamente:** comentarios de publicaciones (leer, responder y ocultar) y menciones. Se van a sumar como eventos nuevos sin cambiar nada de lo anterior.
+**Próximamente:** menciones. Se van a sumar como eventos nuevos sin cambiar nada de lo anterior.

@@ -73,11 +73,7 @@ class InstagramAdapter implements ChannelAdapter
         }
 
         $body = $this->builder->build($message);
-        // Inicio de sesión de Instagram → graph.instagram.com; con Facebook → graph.facebook.com
-        $graph = InstagramBusinessLoginService::usesInstagramLogin($channel)
-            ? app(InstagramBusinessLoginService::class)->graph()
-            : $this->graph;
-        $response = $graph->withAccessToken($token)
+        $response = $this->graphFor($channel)->withAccessToken($token)
             ->post("/{$channel->external_id}/messages", $body);
 
         Log::info('meta.graph.send.instagram', [
@@ -97,6 +93,76 @@ class InstagramAdapter implements ChannelAdapter
             );
         }
 
+        return $this->failure($response);
+    }
+
+    // ─── Comentarios ────────────────────────────────────────────────────
+
+    /** Respuesta pública. Devuelve el id del comentario nuevo en external_id. */
+    public function replyToComment(Channel $channel, string $commentId, string $text): SendResult
+    {
+        return $this->commentCall($channel, 'reply', fn ($http) => $http->asForm()
+            ->post("/{$commentId}/replies", ['message' => $text]), 'id');
+    }
+
+    /** Mensaje directo a quien comentó. Instagram deja uno por comentario, dentro de 7 días. */
+    public function privateReplyToComment(Channel $channel, string $commentId, string $text): SendResult
+    {
+        return $this->commentCall($channel, 'private_reply', fn ($http) => $http
+            ->post("/{$channel->external_id}/messages", [
+                'recipient' => ['comment_id' => $commentId],
+                'message' => ['text' => $text],
+            ]), 'message_id');
+    }
+
+    public function setCommentHidden(Channel $channel, string $commentId, bool $hidden): SendResult
+    {
+        return $this->commentCall($channel, $hidden ? 'hide' : 'unhide', fn ($http) => $http->asForm()
+            ->post("/{$commentId}", ['hide' => $hidden ? 'true' : 'false']));
+    }
+
+    public function deleteComment(Channel $channel, string $commentId): SendResult
+    {
+        return $this->commentCall($channel, 'delete', fn ($http) => $http->delete("/{$commentId}"));
+    }
+
+    protected function commentCall(Channel $channel, string $action, callable $call, ?string $idKey = null): SendResult
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return new SendResult(success: false, error_code: 'channel_no_token', error_message: 'Channel sin access_token configurado.');
+        }
+
+        $response = $call($this->graphFor($channel)->withAccessToken($token));
+
+        Log::info('meta.graph.comment.instagram', [
+            'channel_id' => $channel->id,
+            'action' => $action,
+            'status' => $response->status(),
+            'response_body' => $response->json(),
+        ]);
+
+        if ($response->successful()) {
+            return new SendResult(
+                success: true,
+                external_id: $idKey ? data_get($response->json(), $idKey) : null,
+                raw_response: $response->json(),
+            );
+        }
+
+        return $this->failure($response);
+    }
+
+    /** Inicio de sesión de Instagram → graph.instagram.com; con Facebook → graph.facebook.com */
+    protected function graphFor(Channel $channel): MetaGraphClient
+    {
+        return InstagramBusinessLoginService::usesInstagramLogin($channel)
+            ? app(InstagramBusinessLoginService::class)->graph()
+            : $this->graph;
+    }
+
+    protected function failure(\Illuminate\Http\Client\Response $response): SendResult
+    {
         $err = $response->json();
         $errCode = (string) data_get($err, 'error.code', $response->status());
         $errSubcode = data_get($err, 'error.error_subcode');

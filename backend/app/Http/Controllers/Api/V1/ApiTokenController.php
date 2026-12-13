@@ -18,6 +18,7 @@ class ApiTokenController extends Controller
     public const AVAILABLE_SCOPES = [
         '*',
         'messages:read', 'messages:write',
+        'comments:read', 'comments:write',
         'conversations:read', 'conversations:write',
         'contacts:read', 'contacts:write',
         'channels:read', 'channels:write',

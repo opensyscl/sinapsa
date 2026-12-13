@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\LogController;
 use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\PublicIntegrationController;
+use App\Http\Controllers\Api\V1\PublicCommentController;
 use App\Http\Controllers\Api\V1\PublicMessageController;
 use App\Http\Controllers\Api\V1\TemplateController;
 use App\Http\Controllers\Api\V1\WebhookEndpointController;
@@ -177,6 +178,26 @@ Route::middleware(['auth:api-token', 'log.api', 'idempotency'])->prefix('v1')->n
     Route::post('messages', [PublicMessageController::class, 'send'])
         ->middleware('scope:messages:write')
         ->name('messages.send');
+
+    // Comentarios de Instagram
+    Route::get('comments', [PublicCommentController::class, 'index'])
+        ->middleware('scope:comments:read')
+        ->name('comments.index');
+    Route::get('comments/{comment}', [PublicCommentController::class, 'show'])
+        ->middleware('scope:comments:read')
+        ->name('comments.show');
+    Route::post('comments/{comment}/reply', [PublicCommentController::class, 'reply'])
+        ->middleware('scope:comments:write')
+        ->name('comments.reply');
+    Route::post('comments/{comment}/private-reply', [PublicCommentController::class, 'privateReply'])
+        ->middleware('scope:comments:write')
+        ->name('comments.private_reply');
+    Route::post('comments/{comment}/hide', [PublicCommentController::class, 'hide'])
+        ->middleware('scope:comments:write')
+        ->name('comments.hide');
+    Route::delete('comments/{comment}', [PublicCommentController::class, 'destroy'])
+        ->middleware('scope:comments:write')
+        ->name('comments.destroy');
 });
 
 // Connect Session — el cliente SaaS (sk_) o el dashboard (Sanctum) inician el flujo de conexión

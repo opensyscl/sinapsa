@@ -44,10 +44,14 @@ class InstagramBusinessLoginTest extends TestCase
         return [$workspace, $session, app(ConnectSessionTokenService::class)->issue($session)];
     }
 
-    private function fakeInstagram(): void
+    private function fakeInstagram(?array $permissions = null): void
     {
+        $short = ['access_token' => 'short-tok', 'user_id' => 111];
+        if ($permissions !== null) {
+            $short['permissions'] = $permissions;
+        }
         Http::fake([
-            'api.instagram.com/oauth/access_token' => Http::response(['access_token' => 'short-tok', 'user_id' => 111]),
+            'api.instagram.com/oauth/access_token' => Http::response($short),
             'graph.instagram.com/access_token*' => Http::response(['access_token' => 'long-tok', 'expires_in' => 5184000]),
             'graph.instagram.com/*/me/subscribed_apps*' => Http::response(['success' => true]),
             'graph.instagram.com/*/me*' => Http::response(['user_id' => '17841400000000001', 'username' => 'tienda', 'account_type' => 'BUSINESS']),
@@ -76,7 +80,47 @@ class InstagramBusinessLoginTest extends TestCase
         parse_str(parse_url($url, PHP_URL_QUERY), $q);
         $this->assertSame('ig-app', $q['client_id']);
         $this->assertSame($jwt, $q['state']);
+        $this->assertStringContainsString('instagram_business_manage_messages', $q['scope']);
+        // Comentarios apagados por defecto: pedirlo sin aprobación de Meta rompe el alta
+        $this->assertStringNotContainsString('instagram_business_manage_comments', $q['scope']);
+    }
+
+    public function test_authorize_asks_for_comments_when_enabled(): void
+    {
+        config(['sinapsa.instagram_login.comments_enabled' => true]);
+        [, , $jwt] = $this->connectSession();
+
+        $url = $this->getJson("/api/v1/connect-sessions/{$jwt}/instagram/authorize")->json('url');
+        parse_str(parse_url($url, PHP_URL_QUERY), $q);
         $this->assertStringContainsString('instagram_business_manage_comments', $q['scope']);
+    }
+
+    public function test_callback_with_comments_enabled_subscribes_comments(): void
+    {
+        config(['sinapsa.instagram_login.comments_enabled' => true]);
+        $this->fakeInstagram();
+        [, , $jwt] = $this->connectSession();
+
+        $this->get('/api/oauth/instagram/callback?code=abc&state=' . $jwt);
+
+        $channel = Channel::withoutGlobalScopes()->where('external_id', '17841400000000001')->firstOrFail();
+        $this->assertTrue($channel->config['comments_enabled']);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/me/subscribed_apps')
+            && str_contains($r->url(), 'comments'));
+    }
+
+    public function test_callback_without_comments_permission_keeps_comments_off(): void
+    {
+        config(['sinapsa.instagram_login.comments_enabled' => true]);
+        $this->fakeInstagram(['instagram_business_basic', 'instagram_business_manage_messages']);
+        [, , $jwt] = $this->connectSession();
+
+        $this->get('/api/oauth/instagram/callback?code=abc&state=' . $jwt);
+
+        $channel = Channel::withoutGlobalScopes()->where('external_id', '17841400000000001')->firstOrFail();
+        $this->assertFalse($channel->config['comments_enabled']);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/me/subscribed_apps')
+            && str_contains($r->url(), 'comments'));
     }
 
     public function test_authorize_rejects_session_without_instagram(): void
@@ -108,8 +152,10 @@ class InstagramBusinessLoginTest extends TestCase
 
         Http::assertSent(fn (Request $r) => $r->url() === 'https://api.instagram.com/oauth/access_token'
             && $r['code'] === 'abc');
+        $this->assertFalse($channel->config['comments_enabled']);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/me/subscribed_apps')
-            && str_contains($r->url(), 'comments'));
+            && str_contains($r->url(), 'messages')
+            && ! str_contains($r->url(), 'comments'));
     }
 
     public function test_callback_with_user_denied_is_cancelled(): void

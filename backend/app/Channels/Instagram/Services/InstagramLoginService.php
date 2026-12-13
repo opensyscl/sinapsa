@@ -47,6 +47,10 @@ class InstagramLoginService
             ? $this->assertTokenIsOurs($accessToken, $appId, $appSecret)
             : $this->exchangeCode((string) $code, $appId, $appSecret);
         $userToken = $this->exchangeForLongLived($shortToken, $appId, $appSecret);
+        $granted = $this->grantedPermissions($userToken);
+        // Comentarios: solo si están prendidos y el usuario aceptó instagram_manage_comments
+        $hasComments = InstagramBusinessLoginService::commentsEnabled()
+            && in_array('instagram_manage_comments', $granted, true);
 
         $resp = $this->graph->withAccessToken($userToken)->get('/me/accounts', [
             'fields' => 'id,name,access_token,instagram_business_account{id,username,name}',
@@ -96,6 +100,8 @@ class InstagramLoginService
                         'page_id' => (string) $page['id'],
                         'page_name' => $page['name'] ?? null,
                         'username' => $username,
+                        'permissions' => $granted,
+                        'comments_enabled' => $hasComments,
                     ],
                 ],
             );
@@ -106,6 +112,21 @@ class InstagramLoginService
         }
 
         return $channels;
+    }
+
+    /** Permisos que el usuario aceptó de verdad (GET /me/permissions). Vacío si Meta no responde. */
+    protected function grantedPermissions(string $userToken): array
+    {
+        $resp = $this->graph->withAccessToken($userToken)->get('/me/permissions');
+        if (! $resp->successful()) {
+            return [];
+        }
+
+        return collect((array) data_get($resp->json(), 'data', []))
+            ->where('status', 'granted')
+            ->pluck('permission')
+            ->values()
+            ->all();
     }
 
     protected function exchangeCode(string $code, string $appId, string $appSecret): string

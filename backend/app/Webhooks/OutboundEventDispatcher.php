@@ -3,6 +3,7 @@
 namespace App\Webhooks;
 
 use App\Jobs\DeliverWebhookJob;
+use App\Models\Comment;
 use App\Models\Message;
 use App\Models\WaTemplate;
 use App\Models\WebhookDelivery;
@@ -46,6 +47,16 @@ class OutboundEventDispatcher
             'message.sent',
             $message->workspace_id,
             fn (Workspace $w) => $this->builder->forMessage('message.sent', $message, $w),
+        );
+    }
+
+    /** `comment.received`, `comment.sent`, `comment.hidden`, `comment.unhidden`, `comment.deleted`, `comment.failed` */
+    public function commentEvent(string $eventType, Comment $comment, string $action): void
+    {
+        $this->emit(
+            $eventType,
+            $comment->workspace_id,
+            fn (Workspace $w) => $this->builder->forComment($eventType, $comment, $w, $action),
         );
     }
 

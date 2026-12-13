@@ -2,10 +2,12 @@
 
 namespace App\Webhooks;
 
+use App\Http\Resources\CommentResource;
 use App\Http\Resources\ContactMiniResource;
 use App\Http\Resources\MessageResource;
 use App\Http\Resources\WaTemplateResource;
 use App\Models\Channel;
+use App\Models\Comment;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\WaTemplate;
@@ -35,6 +37,29 @@ class EventPayloadBuilder
     public static function newEventId(): string
     {
         return 'evt_' . Str::ulid();
+    }
+
+    /**
+     * Payload para `comment.*`. `action` dice qué se hizo: received, reply,
+     * private_reply, hide, unhide o delete. En `comment.sent` de una respuesta
+     * pública, `comment` es la respuesta y `parent` el comentario respondido.
+     */
+    public function forComment(string $eventType, Comment $comment, Workspace $workspace, string $action): array
+    {
+        $comment->loadMissing(['channel', 'parent']);
+
+        return [
+            'id' => self::newEventId(),
+            'type' => $eventType,
+            'workspace_id' => $workspace->id,
+            'occurred_at' => now()->toIso8601String(),
+            'data' => [
+                'action' => $action,
+                'channel' => $this->channel($comment->channel),
+                'comment' => (new CommentResource($comment))->toArray(request()),
+                'parent' => $comment->parent ? (new CommentResource($comment->parent))->toArray(request()) : null,
+            ],
+        ];
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Channels\Instagram;
 
 use App\Channels\DTO\InboundParseResult;
+use App\Channels\DTO\NormalizedComment;
 use App\Channels\DTO\NormalizedContact;
 use App\Channels\DTO\NormalizedMedia;
 use App\Channels\DTO\NormalizedMessage;
@@ -24,6 +25,8 @@ use Carbon\Carbon;
  *   payload.entry[].messaging[].message.attachments[] → media (image/video/audio/file/share)
  *   payload.entry[].messaging[].read         → status read del último msg outbound
  *   payload.entry[].messaging[].postback     → quick reply / icebreaker
+ *   payload.entry[].changes[] field=comments|live_comments → comentario en una publicación:
+ *     value.id, value.text, value.from{id,username}, value.media{id,media_product_type}, value.parent_id
  *
  * Diferencias importantes con WA Cloud:
  *  - El "external_thread_id" es el IGSID del contacto (no hay phone).
@@ -37,10 +40,20 @@ class InstagramInboundParser
     {
         $messages = [];
         $statuses = [];
+        $comments = [];
         $channelExternalId = null;
 
         foreach ($payload['entry'] ?? [] as $entry) {
             $channelExternalId ??= isset($entry['id']) ? (string) $entry['id'] : null;
+
+            foreach ($entry['changes'] ?? [] as $change) {
+                if (in_array($change['field'] ?? null, ['comments', 'live_comments'], true)) {
+                    $comment = $this->parseComment($change['value'] ?? [], (string) ($entry['id'] ?? ''), $entry['time'] ?? null);
+                    if ($comment) {
+                        $comments[] = $comment;
+                    }
+                }
+            }
 
             foreach ($entry['messaging'] ?? [] as $event) {
                 // Eco de un mensaje que mandó la propia cuenta (desde Sinapsa u otra app): no es entrante
@@ -66,6 +79,32 @@ class InstagramInboundParser
             channel_external_id: (string) ($channelExternalId ?? ''),
             messages: $messages,
             statuses: $statuses,
+            comments: $comments,
+        );
+    }
+
+    /**
+     * Null si no hay id o si lo escribió la propia cuenta (sus respuestas ya las guarda Sinapsa).
+     */
+    protected function parseComment(array $value, string $accountId, mixed $time): ?NormalizedComment
+    {
+        $id = (string) data_get($value, 'id', '');
+        $authorId = data_get($value, 'from.id');
+        if ($id === '' || ($authorId !== null && (string) $authorId === $accountId)) {
+            return null;
+        }
+
+        return new NormalizedComment(
+            external_id: $id,
+            text: data_get($value, 'text'),
+            author_external_id: $authorId !== null ? (string) $authorId : null,
+            author_username: data_get($value, 'from.username'),
+            media_id: data_get($value, 'media.id') !== null ? (string) data_get($value, 'media.id') : null,
+            media_type: data_get($value, 'media.media_product_type'),
+            parent_external_id: data_get($value, 'parent_id') !== null ? (string) data_get($value, 'parent_id') : null,
+            // entry.time llega en segundos
+            timestamp: $time ? Carbon::createFromTimestamp((int) $time)->toIso8601String() : now()->toIso8601String(),
+            raw: $value,
         );
     }
 

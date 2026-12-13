@@ -27,8 +27,30 @@ class InstagramBusinessLoginService
 {
     public const CONNECTED_VIA = 'instagram_login';
 
-    /** Campos de webhook a nivel de cuenta que usa la bandeja. */
-    protected const WEBHOOK_FIELDS = 'messages,messaging_postbacks,messaging_seen,message_reactions,comments';
+    /** Campos de webhook a nivel de cuenta que usa la bandeja. `comments` se suma si están prendidos. */
+    protected const WEBHOOK_FIELDS = 'messages,messaging_postbacks,messaging_seen,message_reactions';
+
+    public static function commentsEnabled(): bool
+    {
+        return (bool) config('sinapsa.instagram_login.comments_enabled');
+    }
+
+    /** Permisos que se piden al conectar. */
+    public static function scopes(): array
+    {
+        $scopes = (array) config('sinapsa.instagram_login.scopes');
+        if (self::commentsEnabled()) {
+            $scopes[] = (string) config('sinapsa.instagram_login.comments_scope');
+        }
+
+        return $scopes;
+    }
+
+    /** ¿Esta cuenta puede usar comentarios? Lo decide lo que el usuario aceptó al conectar. */
+    public static function channelHasComments(Channel $channel): bool
+    {
+        return (bool) data_get($channel->config, 'comments_enabled', false);
+    }
 
     public function isConfigured(): bool
     {
@@ -42,7 +64,7 @@ class InstagramBusinessLoginService
             'client_id' => config('sinapsa.instagram_login.app_id'),
             'redirect_uri' => config('sinapsa.instagram_login.redirect_uri'),
             'response_type' => 'code',
-            'scope' => implode(',', (array) config('sinapsa.instagram_login.scopes')),
+            'scope' => implode(',', self::scopes()),
             'state' => $state,
             'enable_fb_login' => 0,
             'force_reauth' => 'true',
@@ -68,6 +90,12 @@ class InstagramBusinessLoginService
         $this->throwIfFailed($short, 'instagram_login.exchange_code');
         // Respuesta plana { access_token, user_id } o envuelta en data[0] según versión
         $shortToken = (string) (data_get($short->json(), 'access_token') ?? data_get($short->json(), 'data.0.access_token'));
+        // Lo que el usuario aceptó de verdad (puede destildar permisos). Llega como lista o texto con comas.
+        $granted = data_get($short->json(), 'permissions') ?? data_get($short->json(), 'data.0.permissions');
+        $granted = is_string($granted) ? array_values(array_filter(array_map('trim', explode(',', $granted)))) : (is_array($granted) ? $granted : null);
+        $commentsScope = (string) config('sinapsa.instagram_login.comments_scope');
+        // Si Instagram no dice qué se aceptó, asumimos lo pedido
+        $hasComments = self::commentsEnabled() && ($granted === null || in_array($commentsScope, $granted, true));
 
         $long = Http::timeout(10)->get('https://graph.instagram.com/access_token', [
             'grant_type' => 'ig_exchange_token',
@@ -88,7 +116,8 @@ class InstagramBusinessLoginService
             throw new RuntimeException('Instagram no devolvió el id del perfil profesional.');
         }
 
-        $sub = $graph->post('/me/subscribed_apps?subscribed_fields=' . self::WEBHOOK_FIELDS);
+        $fields = self::WEBHOOK_FIELDS . ($hasComments ? ',comments' : '');
+        $sub = $graph->post('/me/subscribed_apps?subscribed_fields=' . $fields);
         $this->throwIfFailed($sub, 'instagram_login.subscribe_webhooks');
 
         $channel = Channel::withoutGlobalScopes()->updateOrCreate(
@@ -114,6 +143,8 @@ class InstagramBusinessLoginService
                     'username' => $username,
                     'name' => data_get($me->json(), 'name'),
                     'account_type' => data_get($me->json(), 'account_type'),
+                    'permissions' => $granted ?? self::scopes(),
+                    'comments_enabled' => $hasComments,
                 ],
             ],
         );

@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Channels\ChannelAdapterRegistry;
+use App\Channels\DTO\NormalizedComment;
 use App\Channels\DTO\NormalizedContact;
 use App\Channels\DTO\NormalizedMessage;
 use App\Channels\DTO\NormalizedStatus;
@@ -11,6 +12,7 @@ use App\Channels\Enums\MessageDirection;
 use App\Events\MessageReceived;
 use App\Events\MessageStatusUpdated;
 use App\Models\Channel;
+use App\Models\Comment;
 use App\Models\UsageMeter;
 use App\Models\WaTemplate;
 use App\Webhooks\OutboundEventDispatcher;
@@ -79,6 +81,9 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
                 foreach ($result->template_updates as $update) {
                     $this->ingestTemplateUpdate($channel, $update);
                 }
+                foreach ($result->comments as $comment) {
+                    $this->ingestComment($channel, $comment);
+                }
             });
 
             $log->update(['processed_at' => now()]);
@@ -90,6 +95,44 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
             $log->update(['processing_error' => $e->getMessage()]);
             throw $e;
         }
+    }
+
+    /**
+     * Comentario nuevo en una publicación. Idempotente por (canal, id de Instagram):
+     * si Meta lo reenvía, no se duplica ni se vuelve a avisar.
+     */
+    protected function ingestComment(Channel $channel, NormalizedComment $c): void
+    {
+        $exists = Comment::withoutGlobalScopes()
+            ->where('channel_id', $channel->id)
+            ->where('external_id', $c->external_id)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        $parent = $c->parent_external_id
+            ? Comment::withoutGlobalScopes()->where('channel_id', $channel->id)->where('external_id', $c->parent_external_id)->first()
+            : null;
+
+        $comment = Comment::withoutGlobalScopes()->create([
+            'workspace_id' => $channel->workspace_id,
+            'channel_id' => $channel->id,
+            'parent_id' => $parent?->id,
+            'direction' => Comment::DIRECTION_INBOUND,
+            'external_id' => $c->external_id,
+            'parent_external_id' => $c->parent_external_id,
+            'media_id' => $c->media_id,
+            'media_type' => $c->media_type,
+            'author_external_id' => $c->author_external_id,
+            'author_username' => $c->author_username,
+            'text' => $c->text,
+            'status' => Comment::STATUS_RECEIVED,
+            'commented_at' => Carbon::parse($c->timestamp),
+            'raw_payload' => $c->raw,
+        ]);
+
+        app(OutboundEventDispatcher::class)->commentEvent('comment.received', $comment, 'received');
     }
 
     protected function ingestInboundMessage(Channel $channel, NormalizedMessage $msg): void

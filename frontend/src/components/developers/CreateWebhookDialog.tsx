@@ -34,6 +34,13 @@ const EVENT_DEFINITIONS: { value: string; label: string; helper: string }[] = [
   { value: "message.delivered", label: "message.delivered", helper: "Confirmación de entrega del operador." },
   { value: "message.read", label: "message.read", helper: "El destinatario lo ha leído." },
   { value: "message.failed", label: "message.failed", helper: "Meta rechazó el envío." },
+  { value: "comment.*", label: "comment.*", helper: "Toda la familia de eventos de comentarios (Instagram)." },
+  { value: "comment.received", label: "comment.received", helper: "Alguien comentó una publicación." },
+  { value: "comment.sent", label: "comment.sent", helper: "Tu respuesta pública o privada se publicó." },
+  { value: "comment.hidden", label: "comment.hidden", helper: "El comentario quedó oculto." },
+  { value: "comment.unhidden", label: "comment.unhidden", helper: "El comentario volvió a verse." },
+  { value: "comment.deleted", label: "comment.deleted", helper: "El comentario se borró." },
+  { value: "comment.failed", label: "comment.failed", helper: "Instagram rechazó la acción." },
 ];
 
 export function CreateWebhookDialog({

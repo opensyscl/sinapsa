@@ -22,12 +22,15 @@ class InboundParseResult extends Data
         public array $statuses = [],
         /** @var NormalizedTemplateUpdate[] */
         public array $template_updates = [],
+        /** @var NormalizedComment[] Comentarios de publicaciones (Instagram) */
+        public array $comments = [],
     ) {}
 
     public function isEmpty(): bool
     {
         return empty($this->messages)
             && empty($this->statuses)
-            && empty($this->template_updates);
+            && empty($this->template_updates)
+            && empty($this->comments);
     }
 }

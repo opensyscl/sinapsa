@@ -13,3 +13,6 @@ Schedule::command('model:prune', ['--model' => [App\Models\ApiRequestLog::class]
 
 // Tokens del inicio de sesión de Instagram (duran 60 días)
 Schedule::command('instagram:refresh-tokens')->daily();
+
+// Instagram no avisa los me gusta de publicaciones: se revisan cada 10 min (media.reactions_updated)
+Schedule::command('instagram:poll-media')->everyTenMinutes()->withoutOverlapping();

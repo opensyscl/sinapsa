@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\PublicIntegrationController;
 use App\Http\Controllers\Api\V1\PublicCommentController;
+use App\Http\Controllers\Api\V1\PublicReactionController;
 use App\Http\Controllers\Api\V1\PublicMessageController;
 use App\Http\Controllers\Api\V1\TemplateController;
 use App\Http\Controllers\Api\V1\WebhookEndpointController;
@@ -198,6 +199,11 @@ Route::middleware(['auth:api-token', 'log.api', 'idempotency'])->prefix('v1')->n
     Route::delete('comments/{comment}', [PublicCommentController::class, 'destroy'])
         ->middleware('scope:comments:write')
         ->name('comments.destroy');
+
+    // Reacciones: a mensajes directos (al instante) y a publicaciones (revisión cada 10 min)
+    Route::get('reactions', [PublicReactionController::class, 'index'])
+        ->middleware('scope:reactions:read')
+        ->name('reactions.index');
 });
 
 // Connect Session — el cliente SaaS (sk_) o el dashboard (Sanctum) inician el flujo de conexión

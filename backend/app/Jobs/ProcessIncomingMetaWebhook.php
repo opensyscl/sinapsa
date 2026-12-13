@@ -20,6 +20,7 @@ use App\Webhooks\OutboundEventDispatcher;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\ReactionEvent;
 use App\Models\WebhookInboundLog;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
@@ -178,6 +179,14 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
         }
 
         $message->forceFill(['reactions' => $next ?: null])->save();
+        ReactionEvent::withoutGlobalScopes()->create([
+            'workspace_id' => $channel->workspace_id,
+            'channel_id' => $channel->id,
+            'kind' => ReactionEvent::KIND_MESSAGE,
+            'message_id' => $message->id,
+            'contact_id' => $message->contact_id,
+            'occurred_at' => Carbon::parse($r->timestamp),
+        ] + $event);
         app(OutboundEventDispatcher::class)->messageReaction($message, $event);
     }
 

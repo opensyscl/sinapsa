@@ -168,6 +168,17 @@ createServer(async (req, res) => {
       return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
     }
 
+    // 5c) Reacciones de una cuenta: a mensajes (al instante) y a publicaciones (cada 10 min)
+    const rc = url.pathname.match(/^\/api\/channels\/(\d+)\/reactions$/);
+    if (rc && req.method === "GET") {
+      const id = rc[1];
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+      const kind = url.searchParams.get("kind");
+      const path = `/reactions?channel_id=${id}&limit=100${kind === "message" || kind === "media" ? `&kind=${kind}` : ""}`;
+      const r = await sinapsa("GET", path);
+      return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+    }
+
     // 5b) Comentarios de una cuenta
     const cc = url.pathname.match(/^\/api\/channels\/(\d+)\/comments$/);
     if (cc && req.method === "GET") {

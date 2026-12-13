@@ -35,6 +35,8 @@ class WebhookEndpointController extends Controller
         'comment.unhidden',
         'comment.deleted',
         'comment.failed',
+        'media.*',            // publicaciones de Instagram
+        'media.reactions_updated',
         'template.*',         // toda la familia template.*
         'template.status_updated',
         'webhook.test',       // evento dummy del endpoint de testeo

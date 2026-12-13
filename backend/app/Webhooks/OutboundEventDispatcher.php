@@ -4,6 +4,7 @@ namespace App\Webhooks;
 
 use App\Jobs\DeliverWebhookJob;
 use App\Models\Comment;
+use App\Models\MediaStat;
 use App\Models\Message;
 use App\Models\WaTemplate;
 use App\Models\WebhookDelivery;
@@ -67,6 +68,16 @@ class OutboundEventDispatcher
             'message.reaction',
             $message->workspace_id,
             fn (Workspace $w) => $this->builder->forReaction($message, $w, $reaction),
+        );
+    }
+
+    /** `media.reactions_updated`: cambiaron los me gusta o comentarios de una publicación. */
+    public function mediaReactions(MediaStat $stat, array $previous): void
+    {
+        $this->emit(
+            'media.reactions_updated',
+            $stat->workspace_id,
+            fn (Workspace $w) => $this->builder->forMediaReactions($stat, $previous, $w),
         );
     }
 

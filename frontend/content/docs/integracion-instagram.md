@@ -581,7 +581,97 @@ El id es el de `GET /api/v1/channels/{id}/media` o `comment.media.id`. Las métr
 
 Las métricas no llegan por webhook: se consultan cuando las necesitas. Instagram tarda hasta 48 horas en consolidar algunas cifras, así que los últimos días pueden cambiar un poco.
 
-## 9. Errores
+## 9. Reacciones
+
+Hay dos tipos de reacción y llegan distinto:
+
+| Qué | Evento | Cuándo llega | Dice quién fue |
+|---|---|---|---|
+| Reacción a un mensaje directo | `message.reaction` (ver sección 5) | Al instante | Sí: el contacto o la cuenta |
+| Me gusta o comentarios en una publicación | `media.reactions_updated` | Hasta 10 minutos después | No: solo el total |
+
+**Por qué las publicaciones van distinto.** Instagram no avisa cuando alguien da me gusta a una publicación y su API solo entrega el total (`like_count`), sin decir quién fue. Por eso Sinapsa revisa cada 10 minutos las últimas 25 publicaciones de cada cuenta conectada y, si cambió el número de me gusta o de comentarios, te avisa. Si quieres el texto de cada comentario y quién lo escribió, usa `comment.received` (sección 7).
+
+Para recibirlo, suscribe tu webhook a `media.reactions_updated` o a `media.*`.
+
+```json
+{
+  "id": "evt_01JF...",
+  "type": "media.reactions_updated",
+  "workspace_id": 1,
+  "occurred_at": "2026-12-13T21:40:02+00:00",
+  "data": {
+    "channel": { "id": 12, "type": "instagram", "display_name": "Instagram @tienda" },
+    "media": {
+      "id": "18050000000000001",
+      "product_type": "FEED",
+      "caption": "Nueva colección",
+      "permalink": "https://www.instagram.com/p/ABC123/",
+      "thumbnail_url": "https://scontent.cdninstagram.com/...",
+      "published_at": "2026-12-10T10:00:00+00:00"
+    },
+    "likes": { "count": 13, "previous": 10, "delta": 3 },
+    "comments": { "count": 1, "previous": 2, "delta": -1 },
+    "checked_at": "2026-12-13T21:40:00+00:00"
+  }
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `likes.count` / `comments.count` | El total ahora. `null` si el dueño ocultó los me gusta. |
+| `previous` | El total en la revisión anterior. |
+| `delta` | La diferencia. Puede ser negativa (quitaron un me gusta o borraron un comentario). `null` si falta alguno de los dos números. |
+
+**Historial por API**
+
+`GET /api/v1/reactions` (scope `reactions:read`) devuelve las dos clases juntas, de la más nueva a la más vieja.
+
+| Parámetro | Qué hace |
+|---|---|
+| `kind` | `message` o `media`. Sin él, vienen las dos. |
+| `channel_id` | Solo esa cuenta. |
+| `limit` | De 1 a 200 (50 por defecto). |
+| `cursor` | El `meta.next_cursor` de la página anterior. |
+
+```json
+{
+  "data": [
+    {
+      "id": 41, "object": "reaction", "kind": "media", "channel_id": 12,
+      "occurred_at": "2026-12-13T21:40:00+00:00",
+      "media": { "id": "18050000000000001", "product_type": "FEED", "caption": "Nueva colección", "permalink": "https://www.instagram.com/p/ABC123/", "thumbnail_url": "https://..." },
+      "likes": { "count": 13, "delta": 3 },
+      "comments": { "count": 1, "delta": -1 }
+    },
+    {
+      "id": 40, "object": "reaction", "kind": "message", "channel_id": 12,
+      "occurred_at": "2026-12-13T21:31:10+00:00",
+      "action": "react", "by": "contact", "emoji": "❤️", "reaction": "love",
+      "message": { "id": 88, "conversation_id": 9, "direction": "outbound", "type": "text", "text": "Sí, enviamos a todo Chile" },
+      "contact": { "id": 5, "name": "Ana", "avatar_url": null }
+    }
+  ],
+  "meta": { "next_cursor": null, "prev_cursor": null }
+}
+```
+
+**Todos los casos de publicaciones**
+
+| Caso | Qué pasa |
+|---|---|
+| Cambian los me gusta o los comentarios | `media.reactions_updated` y una fila nueva en `GET /api/v1/reactions`. |
+| Varios me gusta entre dos revisiones | Un solo aviso con la suma en `delta`. |
+| Uno da me gusta y otro lo quita entre dos revisiones | No te llega nada: el total no cambió. |
+| Sin cambios | No te llega nada. |
+| Publicación nueva o cuenta recién conectada | La primera revisión solo guarda la base; desde la segunda avisa los cambios. |
+| El dueño ocultó los me gusta | `likes.count` viene `null` y no se avisa por me gusta; los comentarios siguen avisando. |
+| Publicación borrada o más vieja que las últimas 25 | Deja de revisarse, sin aviso. |
+| Instagram falla o el token venció | Esa revisión se salta y no cambia el estado de la cuenta. La siguiente compara contra la última base buena. |
+| La cuenta está en `error` o desconectada | No se revisa. |
+| Falta el scope | `403` con `missing_scope`. |
+
+## 10. Errores
 
 Todos los errores tienen la misma forma:
 
@@ -599,7 +689,7 @@ Todos los errores tienen la misma forma:
 
 **Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
 
-## 10. Todos los casos
+## 11. Todos los casos
 
 **Al conectar**
 
@@ -628,6 +718,7 @@ Todos los errores tienen la misma forma:
 |---|---|
 | Te escriben | `message.received`. |
 | Reaccionan a un mensaje | `message.reaction` (ver sección 5). |
+| Cambian los me gusta o comentarios de una publicación | `media.reactions_updated`, hasta 10 minutos después (ver sección 9). |
 | Respondes dentro de 24 horas | `202` y luego `message.sent` (o `message.failed`). |
 | Respondes pasadas 24 horas | `400` con `outside_24h_window`; no se envía. |
 | Mandas un tipo que Instagram no acepta (audio, documento, plantilla…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image` o `video`. |
@@ -638,7 +729,7 @@ Todos los errores tienen la misma forma:
 | Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
 | Tu webhook falla o tarda más de 10 segundos | Sinapsa reintenta; puedes reenviar a mano desde el panel. |
 
-## 11. Lista para salir a producción
+## 12. Lista para salir a producción
 
 - [ ] Clave `sk_live_…` solo en el backend, con los scopes justos.
 - [ ] Webhook con la firma verificada y deduplicación por `X-Sinapsa-Event-Id`.
@@ -646,6 +737,7 @@ Todos los errores tienen la misma forma:
 - [ ] Manejo de `status: "error"`: mostrar "Reconectar Instagram" y crear una sesión nueva.
 - [ ] Respuestas dentro de la ventana de 24 horas.
 - [ ] Si usas comentarios: scopes `comments:read` y `comments:write`, webhook con `comment.*` y manejo de `comments_not_enabled` (pedir reconectar).
+- [ ] Si usas reacciones de publicaciones: scope `reactions:read`, webhook con `media.*` y la idea clara de que llegan con hasta 10 minutos de atraso y sin decir quién fue.
 - [ ] Si usas métricas: scope `insights:read`, manejo de `insights_not_enabled` (pedir reconectar) y de `unavailable`.
 
 **Próximamente:** menciones. Se van a sumar como eventos nuevos sin cambiar nada de lo anterior.

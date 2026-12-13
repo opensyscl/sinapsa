@@ -9,6 +9,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\ReactionEvent;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Models\WebhookInboundLog;
@@ -133,6 +134,12 @@ class MessageReactionsTest extends TestCase
         $delivery = WebhookDelivery::withoutGlobalScopes()->orderBy('id')->first();
         $this->assertSame('message.reaction', $delivery->event_type);
         $this->assertSame($this->message->id, data_get($delivery->payload, 'data.message.id'));
+        // Historial para el panel: una fila por aviso emitido
+        $history = ReactionEvent::withoutGlobalScopes()->orderBy('id')->get();
+        $this->assertSame(['react', 'react', 'react', 'unreact'], $history->pluck('action')->all());
+        $this->assertSame(ReactionEvent::KIND_MESSAGE, $history[0]->kind);
+        $this->assertSame($this->message->id, $history[0]->message_id);
+        $this->assertSame($this->message->contact_id, $history[0]->contact_id);
     }
 
     public function test_reaction_to_unknown_message_is_ignored(): void
@@ -141,5 +148,6 @@ class MessageReactionsTest extends TestCase
 
         $this->assertNull($this->message->refresh()->reactions);
         $this->assertSame([], $this->events());
+        $this->assertSame(0, ReactionEvent::withoutGlobalScopes()->count());
     }
 }

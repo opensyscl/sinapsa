@@ -9,6 +9,7 @@ use App\Http\Resources\WaTemplateResource;
 use App\Models\Channel;
 use App\Models\Comment;
 use App\Models\Conversation;
+use App\Models\MediaStat;
 use App\Models\Message;
 use App\Models\WaTemplate;
 use App\Models\Workspace;
@@ -96,6 +97,42 @@ class EventPayloadBuilder
         $payload['data']['reaction'] = $reaction;
 
         return $payload;
+    }
+
+    /**
+     * Payload para `media.reactions_updated`: cambiaron los me gusta o comentarios de una
+     * publicación. Sale de la revisión cada 10 min (Instagram no avisa los me gusta ni dice
+     * quién fue). `delta` es null si Instagram no devolvió el número esta vez o la anterior.
+     */
+    public function forMediaReactions(MediaStat $stat, array $previous, Workspace $workspace): array
+    {
+        $stat->loadMissing('channel');
+        $count = fn (?int $now, ?int $before) => [
+            'count' => $now,
+            'previous' => $before,
+            'delta' => $now !== null && $before !== null ? $now - $before : null,
+        ];
+
+        return [
+            'id' => self::newEventId(),
+            'type' => 'media.reactions_updated',
+            'workspace_id' => $workspace->id,
+            'occurred_at' => now()->toIso8601String(),
+            'data' => [
+                'channel' => $this->channel($stat->channel),
+                'media' => [
+                    'id' => $stat->media_id,
+                    'product_type' => $stat->product_type,
+                    'caption' => $stat->caption,
+                    'permalink' => $stat->permalink,
+                    'thumbnail_url' => $stat->thumbnail_url,
+                    'published_at' => $stat->published_at?->toIso8601String(),
+                ],
+                'likes' => $count($stat->like_count, $previous['like_count'] ?? null),
+                'comments' => $count($stat->comments_count, $previous['comments_count'] ?? null),
+                'checked_at' => $stat->checked_at->toIso8601String(),
+            ],
+        ];
     }
 
     /**

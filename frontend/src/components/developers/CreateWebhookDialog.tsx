@@ -42,6 +42,8 @@ const EVENT_DEFINITIONS: { value: string; label: string; helper: string }[] = [
   { value: "comment.unhidden", label: "comment.unhidden", helper: "El comentario volvió a verse." },
   { value: "comment.deleted", label: "comment.deleted", helper: "El comentario se borró." },
   { value: "comment.failed", label: "comment.failed", helper: "Instagram rechazó la acción." },
+  { value: "media.*", label: "media.*", helper: "Todos los eventos de publicaciones de Instagram." },
+  { value: "media.reactions_updated", label: "media.reactions_updated", helper: "Cambiaron los me gusta o comentarios de una publicación (se revisa cada 10 min)." },
 ];
 
 export function CreateWebhookDialog({

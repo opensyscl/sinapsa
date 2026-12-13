@@ -193,6 +193,15 @@
       .pmetrics span { color: var(--muted); font-size: 12px; }
       /* Comentarios de Instagram */
       .posts { display: grid; gap: 16px; }
+      .rxlist { padding: 8px 0; }
+      .rx { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px 16px; text-align: left; }
+      button.rx:hover { background: var(--raised); }
+      .rx .face { flex: none; width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; font-size: 22px; background: var(--active); object-fit: cover; }
+      .rx .txt { flex: 1; min-width: 0; }
+      .rx .txt b { font-weight: 700; }
+      .rx .txt span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .rx .when { flex: none; }
+      .rxlist .none { padding: 32px 16px; text-align: center; margin: 0; }
       .post h2 { font-size: 14px; margin: 0; padding: 10px 16px; min-width: 0; background: var(--raised); border-bottom: 1px solid var(--line); font-weight: 500; }
       .cmt { padding: 12px 16px; border-bottom: 1px solid var(--rule); }
       .cmt:last-child { border-bottom: 0; }
@@ -279,8 +288,32 @@
           <button data-ig="mensajes">Mensajes</button>
           <button data-ig="publicaciones">Publicaciones</button>
           <button data-ig="comentarios">Comentarios</button>
+          <button data-ig="reacciones">Reacciones</button>
           <button data-ig="metricas">Métricas</button>
         </nav>
+
+        <!-- Reacciones de Instagram -->
+        <section id="t-reacciones" class="hidden">
+          <div class="title-row">
+            <div>
+              <h1>Reacciones</h1>
+              <p class="muted" style="margin: 0" id="rx-sub"></p>
+            </div>
+            <select id="rx-kind" aria-label="Mostrar" style="width: auto">
+              <option value="">Todas</option>
+              <option value="message">Mensajes</option>
+              <option value="media">Publicaciones</option>
+            </select>
+          </div>
+          <div id="rx-empty" class="card empty hidden">
+            <svg width="40" height="40"><use href="#i-cam" /></svg>
+            <h2>Conecta tu Instagram</h2>
+            <p class="muted">Las reacciones a tus mensajes y los me gusta de tus publicaciones aparecen aquí.</p>
+            <button class="btn primary" id="rx-connect">Conectar Instagram</button>
+          </div>
+          <div id="rx-error" class="note bad hidden"></div>
+          <div id="rx-list" class="card rxlist hidden"></div>
+        </section>
 
         <!-- Métricas de Instagram -->
         <section id="t-metricas" class="hidden">
@@ -481,7 +514,7 @@
       };
       let me = store.get();
       let tab = "agenda";
-      const IG_TABS = ["mensajes", "publicaciones", "comentarios", "metricas"];
+      const IG_TABS = ["mensajes", "publicaciones", "comentarios", "reacciones", "metricas"];
       let igTab = "mensajes"; // la última subsección de Instagram que se abrió
       let choosing = false;
       let draft = [];
@@ -553,7 +586,7 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const current = choosing || !me.wants ? "elegir" : tab;
-        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "reacciones", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
         const inIg = IG_TABS.includes(current);
         $("ig-nav").classList.toggle("hidden", !inIg);
@@ -567,6 +600,7 @@
         if (current === "comentarios") renderComments();
         if (current === "publicaciones") renderPosts();
         if (current === "metricas") renderInsights();
+        if (current === "reacciones") renderReactions();
       }
       document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab === "instagram" ? igTab : b.dataset.tab; if (me.wants) choosing = false; show(); }));
       document.querySelectorAll("#ig-nav button").forEach((b) => (b.onclick = () => { tab = b.dataset.ig; if (tab === "publicaciones") openPost = null; show(); }));
@@ -670,6 +704,7 @@
       $("cmt-connect").onclick = () => connect(["instagram"]);
       $("pub-connect").onclick = () => connect(["instagram"]);
       $("met-connect").onclick = () => connect(["instagram"]);
+      $("rx-connect").onclick = () => connect(["instagram"]);
 
       // ---------- Mensajes ----------
       // Web X no recibe webhooks en esta demo: pregunta a Sinapsa cada 5 s mientras la pestaña está abierta
@@ -891,6 +926,67 @@
         await loadComments();
         renderCommentList();
       }
+
+      // ---------- Reacciones ----------
+      async function renderReactions() {
+        $("rx-sub").textContent = "Cargando…";
+        await loadChannels();
+        const ig = instagram();
+        $("rx-empty").classList.toggle("hidden", !!ig);
+        $("rx-list").classList.toggle("hidden", !ig);
+        $("rx-error").classList.add("hidden");
+        if (!ig) return ($("rx-sub").textContent = "Aún no conectas tu Instagram.");
+        $("rx-sub").textContent = "Las de tus mensajes llegan al instante. Los me gusta y comentarios de tus publicaciones se revisan cada 10 minutos.";
+        await loadReactions();
+        poll = setInterval(loadReactions, 10000);
+      }
+      $("rx-kind").onchange = () => loadReactions();
+
+      async function loadReactions() {
+        const ig = instagram();
+        if (!ig) return;
+        const kind = $("rx-kind").value;
+        const r = await api("GET", `/api/channels/${ig.id}/reactions${kind ? `?kind=${kind}` : ""}`);
+        if (!r.ok) {
+          $("rx-error").textContent = r.data?.error?.message ?? "No se pudieron cargar las reacciones.";
+          return $("rx-error").classList.remove("hidden");
+        }
+        $("rx-error").classList.add("hidden");
+        const list = r.data.data ?? [];
+        $("rx-list").innerHTML = list.length ? list.map(reactionHtml).join("") : `<p class="none muted">${
+          kind === "media" ? "Todavía no cambian los me gusta de tus publicaciones." : kind === "message" ? "Nadie ha reaccionado a tus mensajes todavía." : "Todavía no hay reacciones."}</p>`;
+      }
+
+      const plural = (n, one, many) => `${n > 0 ? "+" : ""}${n} ${Math.abs(n) === 1 ? one : many}`;
+      const dayTime = (d) => new Date(d).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+      function reactionHtml(x) {
+        const when = `<span class="when small muted">${esc(dayTime(x.occurred_at))}</span>`;
+        if (x.kind === "media") {
+          const parts = [];
+          if (x.likes?.delta) parts.push(plural(x.likes.delta, "me gusta", "me gusta"));
+          if (x.comments?.delta) parts.push(plural(x.comments.delta, "comentario", "comentarios"));
+          const total = x.likes?.count != null ? `${x.likes.count} me gusta en total` : "";
+          const thumb = x.media?.thumbnail_url
+            ? `<img class="face" src="${esc(x.media.thumbnail_url)}" alt="" referrerpolicy="no-referrer" />`
+            : `<span class="face">${icon("cam", 20)}</span>`;
+          return `<button class="rx" data-open-post="${esc(x.media?.id ?? "")}">${thumb}
+            <span class="txt"><b>${esc(parts.join(" y ") || "Sin cambios")}</b>${total ? ` <span class="muted" style="display: inline">${esc(total)}</span>` : ""}
+              <span class="muted">${esc(x.media?.caption || "Publicación sin texto")}</span></span>${when}</button>`;
+        }
+        const who = x.by === "account" ? "Tú" : esc(x.contact?.name ?? "Alguien");
+        const verb = x.action === "unreact" ? (x.by === "account" ? "quitaste tu reacción" : "quitó su reacción") : (x.by === "account" ? "reaccionaste" : "reaccionó");
+        return `<div class="rx"><span class="face">${esc(x.emoji ?? "")}</span>
+          <span class="txt"><b>${who}</b> ${verb}
+            <span class="muted">${esc(x.message?.text || "a un mensaje")}</span></span>${when}</div>`;
+      }
+      $("rx-list").onclick = (e) => {
+        const op = e.target.closest("[data-open-post]");
+        if (!op || !op.dataset.openPost) return;
+        tab = "publicaciones";
+        openPost = mediaById.get(op.dataset.openPost) ?? { id: op.dataset.openPost };
+        show();
+      };
 
       function onCommentClick(e) {
         const op = e.target.closest("[data-open-post]");

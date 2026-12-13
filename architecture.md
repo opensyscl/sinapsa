@@ -521,6 +521,26 @@ POST   /api/v1/messages/{id}/read
 
 Body discriminado por `type`: `text`, `template`, `image`, `interactive`, etc.
 
+### Instagram: publicaciones, comentarios, métricas y reacciones
+```
+GET    /api/v1/channels/{id}/media                     channels:read   publicaciones (cursor)
+GET    /api/v1/channels/{id}/insights?since&until      insights:read   métricas de la cuenta (hasta 30 días)
+GET    /api/v1/channels/{id}/media/{media}/insights    insights:read   métricas de una publicación
+GET    /api/v1/comments?channel_id&media_id&status     comments:read
+GET    /api/v1/comments/{id}                           comments:read
+POST   /api/v1/comments/{id}/reply          { text }   comments:write  202, resultado por comment.*
+POST   /api/v1/comments/{id}/private-reply  { text }   comments:write  1 por comentario, 7 días
+POST   /api/v1/comments/{id}/hide           { hidden } comments:write
+DELETE /api/v1/comments/{id}                           comments:write
+GET    /api/v1/reactions?kind=message|media&channel_id reactions:read  historial de reacciones
+```
+
+Reacciones:
+- **A mensajes** (`kind=message`): llegan por webhook de Meta (`messaging[].reaction`, campo `message_reactions`). Se guardan en `messages.reactions` (una por lado: contacto y cuenta) y en `reaction_events`. Emiten `message.reaction`.
+- **A publicaciones** (`kind=media`): Meta no tiene webhook de me gusta ni dice quién fue. `instagram:poll-media` (cada 10 min, scheduler) lee `like_count` y `comments_count` de las últimas 25 publicaciones de cada canal IG conectado, compara con `media_stats` y, si cambió, guarda un `reaction_event` y emite `media.reactions_updated`. La primera vez solo guarda la base. Si Instagram falla, se salta esa vuelta sin tocar el estado del canal.
+
+Guía para integradores: `frontend/content/docs/integracion-instagram.md` (secciones 7 a 9 y todos los casos en la 11).
+
 ### Conversaciones / contactos
 ```
 GET    /api/v1/conversations?status=open&assigned_to=u_xx
@@ -575,6 +595,9 @@ POST   /api/v1/billing/upgrade           { plan_code }
 | `conversation.closed` | Cierre |
 | `contact.created` | Nuevo contacto |
 | `contact.updated` | Update perfil |
+| `message.reaction` | Reaccionaron a un mensaje o quitaron la reacción (IG, Messenger) |
+| `comment.received` / `comment.sent` / `comment.hidden` / `comment.unhidden` / `comment.deleted` / `comment.failed` | Comentarios de Instagram |
+| `media.reactions_updated` | Cambiaron los me gusta o comentarios de una publicación IG (revisión cada 10 min) |
 | `template.status_updated` | Meta aprobó/rechazó |
 | `channel.disconnected` | Token revoked / desconexión |
 | `channel.error` | Falla persistente |

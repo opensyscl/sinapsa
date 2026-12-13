@@ -207,6 +207,151 @@ class InstagramAdapter implements ChannelAdapter
         ];
     }
 
+    /** Métricas de la cuenta que se piden como total del período (metric_type=total_value). */
+    public const ACCOUNT_METRICS = [
+        'reach', 'views', 'accounts_engaged', 'total_interactions',
+        'likes', 'comments', 'shares', 'saves', 'replies',
+        'follows_and_unfollows', 'profile_links_taps', 'website_clicks', 'profile_views',
+    ];
+
+    /** Métricas por publicación según su tipo (Instagram rechaza las que no aplican). */
+    public const MEDIA_METRICS = [
+        'FEED' => ['reach', 'views', 'likes', 'comments', 'shares', 'saved', 'total_interactions', 'profile_visits', 'follows'],
+        'REELS' => ['reach', 'views', 'likes', 'comments', 'shares', 'saved', 'total_interactions', 'ig_reels_avg_watch_time', 'ig_reels_video_view_total_time'],
+        'STORY' => ['reach', 'views', 'replies', 'shares', 'total_interactions', 'follows', 'profile_visits', 'navigation'],
+    ];
+
+    /**
+     * Métricas de la cuenta entre dos fechas (Instagram permite hasta 30 días).
+     *
+     * @return array{ok: bool, profile?: array, metrics?: array<string, int|null>, followers?: ?array, unavailable?: array, error_code?: ?string, error_message?: ?string}
+     */
+    public function accountInsights(Channel $channel, \DateTimeInterface $since, \DateTimeInterface $until): array
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return ['ok' => false, 'error_code' => 'channel_no_token', 'error_message' => 'Channel sin access_token configurado.'];
+        }
+        $graph = $this->graphFor($channel);
+        $id = $channel->external_id;
+
+        $profile = $graph->withAccessToken($token)->get("/{$id}", ['fields' => 'followers_count,follows_count,media_count']);
+        if (! $profile->successful()) {
+            $f = $this->failure($profile);
+
+            return ['ok' => false, 'error_code' => $f->error_code, 'error_message' => $f->error_message];
+        }
+
+        $range = ['period' => 'day', 'since' => $since->getTimestamp(), 'until' => $until->getTimestamp()];
+        $totals = $this->insightsCall($channel, $token, "/{$id}/insights", self::ACCOUNT_METRICS, $range + ['metric_type' => 'total_value']);
+        if (! $totals['ok']) {
+            return $totals;
+        }
+
+        // Seguidores por día: Instagram solo lo da con 100+ seguidores y para los últimos 30 días
+        $followers = null;
+        $unavailable = $totals['unavailable'];
+        $series = $graph->withAccessToken($token)->get("/{$id}/insights", $range + ['metric' => 'follower_count']);
+        if ($series->successful()) {
+            $followers = collect((array) data_get($series->json(), 'data.0.values', []))
+                ->map(fn ($v) => ['date' => substr((string) ($v['end_time'] ?? ''), 0, 10), 'value' => $v['value'] ?? null])
+                ->values()->all();
+        } else {
+            $unavailable[] = 'follower_count';
+        }
+
+        return [
+            'ok' => true,
+            'profile' => [
+                'followers_count' => data_get($profile->json(), 'followers_count'),
+                'follows_count' => data_get($profile->json(), 'follows_count'),
+                'media_count' => data_get($profile->json(), 'media_count'),
+            ],
+            'metrics' => $totals['values'],
+            'followers' => $followers,
+            'unavailable' => array_values(array_unique($unavailable)),
+        ];
+    }
+
+    /**
+     * Métricas de una publicación de la cuenta.
+     *
+     * @return array{ok: bool, media?: array, metrics?: array<string, mixed>, unavailable?: array, error_code?: ?string, error_message?: ?string}
+     */
+    public function mediaInsights(Channel $channel, string $mediaId): array
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return ['ok' => false, 'error_code' => 'channel_no_token', 'error_message' => 'Channel sin access_token configurado.'];
+        }
+
+        $media = $this->graphFor($channel)->withAccessToken($token)
+            ->get("/{$mediaId}", ['fields' => 'id,media_type,media_product_type,owner']);
+        $ownerId = data_get($media->json(), 'owner.id');
+        if (! $media->successful() || ($ownerId && (string) $ownerId !== (string) $channel->external_id)) {
+            return ['ok' => false, 'error_code' => 'media_not_found', 'error_message' => 'Esa publicación no es de esta cuenta o ya no existe.'];
+        }
+
+        $type = (string) data_get($media->json(), 'media_product_type', 'FEED');
+        $result = $this->insightsCall($channel, $token, "/{$mediaId}/insights", self::MEDIA_METRICS[$type] ?? self::MEDIA_METRICS['FEED']);
+        if (! $result['ok']) {
+            return $result;
+        }
+
+        return [
+            'ok' => true,
+            'media' => ['id' => $mediaId, 'type' => data_get($media->json(), 'media_type'), 'product_type' => $type],
+            'metrics' => $result['values'],
+            'unavailable' => $result['unavailable'],
+        ];
+    }
+
+    /**
+     * Pide varias métricas juntas. Si Instagram rechaza alguna por no aplicar (código 100),
+     * las vuelve a pedir de a una y devuelve las que no pudo en `unavailable`.
+     */
+    protected function insightsCall(Channel $channel, string $token, string $path, array $metrics, array $params = []): array
+    {
+        $graph = $this->graphFor($channel);
+        $read = function ($response): array {
+            $out = [];
+            foreach ((array) data_get($response->json(), 'data', []) as $row) {
+                $out[$row['name']] = data_get($row, 'total_value.value', data_get($row, 'values.0.value'));
+            }
+
+            return $out;
+        };
+
+        $response = $graph->withAccessToken($token)->get($path, $params + ['metric' => implode(',', $metrics)]);
+        if ($response->successful()) {
+            $values = $read($response);
+
+            return ['ok' => true, 'values' => $values, 'unavailable' => array_values(array_diff($metrics, array_keys($values)))];
+        }
+        if ((string) data_get($response->json(), 'error.code') !== '100') {
+            $f = $this->failure($response);
+
+            return ['ok' => false, 'error_code' => $f->error_code, 'error_message' => $f->error_message];
+        }
+
+        $values = [];
+        $unavailable = [];
+        foreach ($metrics as $metric) {
+            $one = $graph->withAccessToken($token)->get($path, $params + ['metric' => $metric]);
+            if ($one->successful()) {
+                $values += $read($one);
+            } elseif ((string) data_get($one->json(), 'error.code') === '100') {
+                $unavailable[] = $metric;
+            } else {
+                $f = $this->failure($one);
+
+                return ['ok' => false, 'error_code' => $f->error_code, 'error_message' => $f->error_message];
+            }
+        }
+
+        return ['ok' => true, 'values' => $values, 'unavailable' => $unavailable];
+    }
+
     /** Inicio de sesión de Instagram → graph.instagram.com; con Facebook → graph.facebook.com */
     protected function graphFor(Channel $channel): MetaGraphClient
     {

@@ -217,6 +217,14 @@ Route::middleware(['auth:api-token,sanctum', 'log.api', 'idempotency'])->prefix(
     Route::get('channels/{channel}/media', [ChannelController::class, 'media'])
         ->middleware('scope:channels:read')
         ->name('channels.media');
+
+    // Métricas de Instagram (cuenta y publicación)
+    Route::get('channels/{channel}/insights', [ChannelController::class, 'insights'])
+        ->middleware('scope:insights:read')
+        ->name('channels.insights');
+    Route::get('channels/{channel}/media/{media}/insights', [ChannelController::class, 'mediaInsights'])
+        ->middleware('scope:insights:read')
+        ->name('channels.media_insights');
 });
 
 /*

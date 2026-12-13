@@ -177,6 +177,16 @@
       .phead img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; background: var(--active); }
       .phead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       @media (max-width: 720px) { .pdetail { grid-template-columns: 1fr; } }
+      /* Métricas */
+      .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; margin-bottom: 16px; }
+      .kpi { padding: 16px; }
+      .kpi b { display: block; font-size: 24px; font-weight: 700; line-height: 1.2; }
+      .kpi span { color: var(--muted); font-size: 13px; }
+      .bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; padding: 16px; }
+      .bars div { flex: 1; background: var(--brand); border-radius: 4px 4px 0 0; min-height: 2px; }
+      .pmetrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px; margin-top: 12px; }
+      .pmetrics b { display: block; font-weight: 700; }
+      .pmetrics span { color: var(--muted); font-size: 12px; }
       /* Comentarios de Instagram */
       .posts { display: grid; gap: 16px; }
       .post h2 { font-size: 14px; margin: 0; padding: 10px 16px; min-width: 0; background: var(--raised); border-bottom: 1px solid var(--line); font-weight: 500; }
@@ -265,7 +275,38 @@
           <button data-ig="mensajes">Mensajes</button>
           <button data-ig="publicaciones">Publicaciones</button>
           <button data-ig="comentarios">Comentarios</button>
+          <button data-ig="metricas">Métricas</button>
         </nav>
+
+        <!-- Métricas de Instagram -->
+        <section id="t-metricas" class="hidden">
+          <div class="title-row">
+            <div>
+              <h1>Métricas</h1>
+              <p class="muted" style="margin: 0" id="met-sub"></p>
+            </div>
+            <select id="met-range" aria-label="Período" style="width: auto">
+              <option value="7">Últimos 7 días</option>
+              <option value="14">Últimos 14 días</option>
+              <option value="30">Últimos 30 días</option>
+            </select>
+          </div>
+          <div id="met-empty" class="card empty hidden">
+            <svg width="40" height="40"><use href="#i-cam" /></svg>
+            <h2 id="met-empty-title">Conecta tu Instagram</h2>
+            <p class="muted" id="met-empty-text">Alcance, vistas, interacciones y seguidores de tu cuenta.</p>
+            <button class="btn primary" id="met-connect">Conectar Instagram</button>
+          </div>
+          <div id="met-error" class="note bad hidden"></div>
+          <div id="met-main" class="hidden">
+            <div class="kpis" id="met-kpis"></div>
+            <div class="card hidden" id="met-followers">
+              <h2 style="font-size: 14px; margin: 0; padding: 12px 16px 0">Seguidores nuevos por día</h2>
+              <div class="bars" id="met-bars"></div>
+            </div>
+            <p class="muted small" id="met-unavailable"></p>
+          </div>
+        </section>
 
         <!-- Publicaciones de Instagram -->
         <section id="t-publicaciones" class="hidden">
@@ -436,7 +477,7 @@
       };
       let me = store.get();
       let tab = "agenda";
-      const IG_TABS = ["mensajes", "publicaciones", "comentarios"];
+      const IG_TABS = ["mensajes", "publicaciones", "comentarios", "metricas"];
       let igTab = "mensajes"; // la última subsección de Instagram que se abrió
       let choosing = false;
       let draft = [];
@@ -508,7 +549,7 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const current = choosing || !me.wants ? "elegir" : tab;
-        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
         const inIg = IG_TABS.includes(current);
         $("ig-nav").classList.toggle("hidden", !inIg);
@@ -521,6 +562,7 @@
         if (current === "mensajes") renderMessages();
         if (current === "comentarios") renderComments();
         if (current === "publicaciones") renderPosts();
+        if (current === "metricas") renderInsights();
       }
       document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab === "instagram" ? igTab : b.dataset.tab; if (me.wants) choosing = false; show(); }));
       document.querySelectorAll("#ig-nav button").forEach((b) => (b.onclick = () => { tab = b.dataset.ig; if (tab === "publicaciones") openPost = null; show(); }));
@@ -623,6 +665,7 @@
       $("msg-connect").onclick = () => connect(["instagram"]);
       $("cmt-connect").onclick = () => connect(["instagram"]);
       $("pub-connect").onclick = () => connect(["instagram"]);
+      $("met-connect").onclick = () => connect(["instagram"]);
 
       // ---------- Mensajes ----------
       // Web X no recibe webhooks en esta demo: pregunta a Sinapsa cada 5 s mientras la pestaña está abierta
@@ -867,6 +910,69 @@
       }
       for (const box of ["cmt-main", "post-comments"]) { $(box).onclick = onCommentClick; $(box).onsubmit = onCommentSubmit; }
 
+      // ---------- Métricas ----------
+      const ACCOUNT_LABELS = {
+        reach: "Alcance", views: "Vistas", accounts_engaged: "Cuentas que interactuaron", total_interactions: "Interacciones",
+        likes: "Me gusta", comments: "Comentarios", shares: "Compartidos", saves: "Guardados", replies: "Respuestas",
+        follows_and_unfollows: "Seguir y dejar de seguir", profile_links_taps: "Toques en enlaces", website_clicks: "Clics al sitio web", profile_views: "Visitas al perfil",
+      };
+      const MEDIA_LABELS = {
+        reach: "Alcance", views: "Vistas", likes: "Me gusta", comments: "Comentarios", shares: "Compartidos", saved: "Guardados",
+        total_interactions: "Interacciones", profile_visits: "Visitas al perfil", follows: "Nuevos seguidores", replies: "Respuestas",
+        navigation: "Navegación", ig_reels_avg_watch_time: "Tiempo medio visto", ig_reels_video_view_total_time: "Tiempo total visto",
+      };
+      const nf = (n) => (n == null ? "–" : Number(n).toLocaleString("es"));
+      const ms = (n) => (n == null ? "–" : n >= 60000 ? `${Math.round(n / 60000)} min` : `${(n / 1000).toFixed(1)} s`);
+      const INSIGHT_ERRORS = {
+        insights_not_enabled: "Tu cuenta no tiene las métricas activas. Al reconectar, Instagram te pide ese permiso.",
+        channel_not_connected: "Tu Instagram está desconectado. Reconéctalo en Integraciones.",
+        invalid_range: "Ese período no es válido.",
+      };
+      const ymd = (d) => d.toISOString().slice(0, 10);
+
+      async function renderInsights() {
+        $("met-sub").textContent = "Cargando…";
+        $("met-error").classList.add("hidden");
+        await loadChannels();
+        const ig = instagram();
+        const enabled = !!ig?.config?.insights_enabled;
+        $("met-empty").classList.toggle("hidden", !!ig && enabled);
+        $("met-main").classList.add("hidden");
+        $("met-range").classList.toggle("hidden", !ig || !enabled);
+        if (!ig) { $("met-sub").textContent = "Aún no conectas tu Instagram."; return; }
+        if (!enabled) {
+          $("met-sub").textContent = `${ig.display_name} no tiene las métricas activas.`;
+          $("met-empty-title").textContent = "Vuelve a conectar tu Instagram";
+          $("met-empty-text").textContent = "Conectaste la cuenta antes de que existieran las métricas, o no aceptaste ese permiso. Al reconectar, Instagram te lo vuelve a pedir.";
+          $("met-connect").textContent = "Reconectar Instagram";
+          return;
+        }
+        const days = Number($("met-range").value);
+        const until = new Date();
+        const since = new Date(Date.now() - (days - 1) * 864e5);
+        const r = await api("GET", `/api/channels/${ig.id}/insights?since=${ymd(since)}&until=${ymd(until)}`);
+        if (!r.ok) {
+          $("met-sub").textContent = ig.display_name;
+          $("met-error").textContent = INSIGHT_ERRORS[r.data.error?.code] ?? `Instagram no devolvió las métricas. ${r.data.error?.message ?? ""}`;
+          $("met-error").classList.remove("hidden");
+          return;
+        }
+        const d = r.data;
+        $("met-sub").textContent = `${ig.display_name} del ${new Date(d.since + "T12:00").toLocaleDateString("es")} al ${new Date(d.until + "T12:00").toLocaleDateString("es")}.`;
+        const kpis = [["Seguidores", d.profile?.followers_count], ["Publicaciones", d.profile?.media_count]]
+          .concat(Object.entries(ACCOUNT_LABELS).filter(([k]) => k in (d.metrics ?? {})).map(([k, label]) => [label, d.metrics[k]]));
+        $("met-kpis").innerHTML = kpis.map(([label, v]) => `<div class="card kpi"><b class="num">${nf(v)}</b><span>${esc(label)}</span></div>`).join("");
+        const series = d.followers ?? [];
+        const max = Math.max(1, ...series.map((x) => x.value ?? 0));
+        $("met-followers").classList.toggle("hidden", !series.length);
+        $("met-bars").innerHTML = series.map((x) => `<div style="height:${((x.value ?? 0) / max) * 100}%" title="${esc(x.date)}: ${nf(x.value)}"></div>`).join("");
+        $("met-unavailable").textContent = d.unavailable?.length
+          ? `Instagram no dio estas métricas para tu cuenta o este período: ${d.unavailable.map((k) => ACCOUNT_LABELS[k] ?? (k === "follower_count" ? "seguidores por día (requiere 100 seguidores)" : k)).join(", ")}.`
+          : "";
+        $("met-main").classList.remove("hidden");
+      }
+      $("met-range").onchange = () => renderInsights();
+
       // ---------- Publicaciones ----------
       // Se piden a Instagram a través de Sinapsa (GET /api/v1/channels/{id}/media)
       const KIND = { FEED: "Publicación", REELS: "Reel", AD: "Anuncio", STORY: "Historia" };
@@ -942,7 +1048,9 @@
             <p class="cap">${esc(m.caption || "Sin texto")}</p>
             <div class="small muted">${m.comments_count ?? 0} comentarios · ${m.like_count ?? 0} me gusta</div>
             ${m.permalink ? `<a class="btn text" style="padding: 0; margin-top: 8px" href="${esc(m.permalink)}" target="_blank" rel="noopener">Ver en Instagram</a>` : ""}
+            <div class="pmetrics" id="pub-metrics"></div>
           </div>`;
+        loadPostInsights(m);
         if (!ig.config?.comments_enabled) {
           $("post-comments").innerHTML = `<h2>Comentarios</h2><div class="empty"><p class="muted">Tu cuenta no tiene los comentarios activos. Al reconectar, Instagram te pide ese permiso.</p><button class="btn primary" data-reconnect>Reconectar Instagram</button></div>`;
           return;
@@ -950,6 +1058,18 @@
         renderCommentList();
         clearInterval(poll);
         poll = setInterval(loadComments, 5000);
+      }
+
+      async function loadPostInsights(m) {
+        const ig = instagram();
+        const box = () => document.getElementById("pub-metrics");
+        if (!ig?.config?.insights_enabled || !/^\d+$/.test(m.id)) return;
+        box().innerHTML = `<span>Cargando métricas…</span>`;
+        const r = await api("GET", `/api/channels/${ig.id}/media/${m.id}/insights`);
+        if (!box() || openPost?.id !== m.id) return;
+        if (!r.ok) { box().innerHTML = `<span>${esc(INSIGHT_ERRORS[r.data.error?.code] ?? "Instagram no dio las métricas de esta publicación.")}</span>`; return; }
+        box().innerHTML = Object.entries(r.data.metrics ?? {}).map(([k, v]) =>
+          `<div><b class="num">${k.startsWith("ig_reels_") ? ms(v) : nf(v)}</b><span>${esc(MEDIA_LABELS[k] ?? k)}</span></div>`).join("");
       }
 
       $("pub-grid").onclick = (e) => {

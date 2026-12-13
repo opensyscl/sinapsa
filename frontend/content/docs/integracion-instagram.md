@@ -42,6 +42,7 @@ Hay dos tramos. Tu usuario le da permisos a **Sinapsa** en la ventana de Instagr
 | `instagram_business_basic` | Ver el usuario, el nombre, la foto y el tipo de cuenta. | En uso |
 | `instagram_business_manage_messages` | Leer y responder los mensajes directos. | En uso |
 | `instagram_business_manage_comments` | Leer, responder, ocultar y borrar comentarios. | En uso cuando Sinapsa tiene los comentarios activos (ver sección 7) |
+| `instagram_business_manage_insights` | Leer métricas: alcance, vistas, interacciones y seguidores. | En uso cuando Sinapsa tiene las métricas activas (ver sección 8) |
 
 **Con "Continuar con Facebook"**
 
@@ -50,6 +51,7 @@ Hay dos tramos. Tu usuario le da permisos a **Sinapsa** en la ventana de Instagr
 | `instagram_basic` | Ver el perfil de Instagram. |
 | `instagram_manage_messages` | Leer y responder los mensajes directos. |
 | `instagram_manage_comments` | Leer, responder, ocultar y borrar comentarios. |
+| `instagram_manage_insights` | Leer métricas de la cuenta y de cada publicación. |
 | `pages_show_list` | Ver la lista de páginas de quien conecta. |
 | `pages_manage_metadata` | Suscribir los avisos de mensajes a la página. |
 | `pages_read_engagement` | Meta lo exige junto con los anteriores. |
@@ -434,7 +436,112 @@ curl -X POST https://api.sinapsahq.com/api/v1/comments/120/reply \
 | Pides las publicaciones y Instagram falla (token vencido, permiso quitado) | `502` con `instagram_error`; si la cuenta está en `error`, `422` con `channel_not_connected`. |
 | `comments_count` de una publicación no coincide con lo que tienes | Normal: Instagram cuenta todos; Sinapsa solo tiene los que llegaron desde que se conectó la cuenta. |
 
-## 8. Errores
+## 8. Métricas
+
+Con las métricas activas puedes leer cómo le va a la cuenta y a cada publicación: alcance, vistas, interacciones y seguidores.
+
+**Requisitos**
+
+- Tu clave necesita el scope `insights:read`.
+- La cuenta tiene que haber aceptado el permiso de métricas al conectar. Lo ves en `channel.config.insights_enabled`; si es `false`, pídele que **reconecte**.
+- Igual que con los comentarios, Sinapsa solo pide ese permiso cuando Meta lo aprobó para la app.
+
+**De la cuenta**
+
+```bash
+curl "https://api.sinapsahq.com/api/v1/channels/31/insights?since=2026-12-01&until=2026-12-13" \
+  -H "Authorization: Bearer sk_live_xxx"
+```
+
+`since` y `until` son fechas (UTC). Si no las mandas, son los últimos 7 días. Máximo 30 días por consulta y hasta 2 años atrás.
+
+```json
+{
+  "object": "insights",
+  "channel_id": 31,
+  "since": "2026-12-01",
+  "until": "2026-12-13",
+  "profile": { "followers_count": 1500, "follows_count": 80, "media_count": 42 },
+  "metrics": {
+    "reach": 5320,
+    "views": 12840,
+    "accounts_engaged": 410,
+    "total_interactions": 932,
+    "likes": 780,
+    "comments": 64,
+    "shares": 41,
+    "saves": 35,
+    "replies": 12,
+    "follows_and_unfollows": 58,
+    "profile_links_taps": 22,
+    "website_clicks": 9,
+    "profile_views": 310
+  },
+  "followers": [
+    { "date": "2026-12-12", "value": 5 },
+    { "date": "2026-12-13", "value": 3 }
+  ],
+  "unavailable": []
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `profile` | Seguidores, seguidos y publicaciones de hoy. |
+| `metrics.reach` | Cuentas distintas que vieron algo de la cuenta en el período. |
+| `metrics.views` | Veces que se vio el contenido. |
+| `metrics.accounts_engaged` | Cuentas que interactuaron (me gusta, comentarios, guardados, compartidos, respuestas). |
+| `metrics.total_interactions` | Suma de todas las interacciones. |
+| `metrics.likes`, `comments`, `shares`, `saves`, `replies` | Cada interacción por separado. |
+| `metrics.follows_and_unfollows` | Cuentas que siguieron o dejaron de seguir. |
+| `metrics.profile_links_taps`, `website_clicks`, `profile_views` | Toques en los enlaces del perfil, clics al sitio web y visitas al perfil. |
+| `followers` | Seguidores nuevos por día. `null` si Instagram no lo da (ver abajo). |
+| `unavailable` | Métricas que Instagram no devolvió para esta cuenta o este período. |
+
+**De una publicación**
+
+```bash
+curl https://api.sinapsahq.com/api/v1/channels/31/media/17800000000000009/insights \
+  -H "Authorization: Bearer sk_live_xxx"
+```
+
+```json
+{
+  "object": "media_insights",
+  "channel_id": 31,
+  "media": { "id": "17800000000000009", "type": "VIDEO", "product_type": "REELS" },
+  "metrics": { "reach": 2100, "views": 4800, "likes": 310, "comments": 18, "shares": 25, "saved": 12, "total_interactions": 365, "ig_reels_avg_watch_time": 6400 },
+  "unavailable": ["ig_reels_video_view_total_time"]
+}
+```
+
+El id es el de `GET /api/v1/channels/{id}/media` o `comment.media.id`. Las métricas dependen del tipo:
+
+| `product_type` | Métricas |
+|---|---|
+| `FEED` (foto, video o carrusel) | `reach`, `views`, `likes`, `comments`, `shares`, `saved`, `total_interactions`, `profile_visits`, `follows` |
+| `REELS` | `reach`, `views`, `likes`, `comments`, `shares`, `saved`, `total_interactions`, `ig_reels_avg_watch_time` y `ig_reels_video_view_total_time` (en milisegundos) |
+| `STORY` | `reach`, `views`, `replies`, `shares`, `total_interactions`, `follows`, `profile_visits`, `navigation` |
+
+**Todos los casos**
+
+| Caso | Qué pasa |
+|---|---|
+| Todo bien | `200` con las métricas. Sinapsa guarda la respuesta 5 minutos: dos consultas seguidas dan lo mismo. |
+| Instagram no tiene una métrica para esa cuenta, período o publicación | Viene en `unavailable` y no en `metrics`. El resto llega igual. |
+| La cuenta tiene menos de 100 seguidores | `followers` viene `null` y `follower_count` en `unavailable`: Instagram no da ese dato. |
+| Fechas mal escritas, `since` después de `until`, `until` en el futuro, más de 30 días o más de 2 años atrás | `422` con `invalid_range`. |
+| La cuenta no aceptó el permiso de métricas o lo quitó en Instagram | `403` con `insights_not_enabled`. Pídele que reconecte. |
+| La cuenta está en `error` o desconectada | `422` con `channel_not_connected`. |
+| No es una cuenta de Instagram | `422` con `channel_type_not_supported`. |
+| La publicación no es de esa cuenta o ya no existe | `404` con `media_not_found`. |
+| Instagram falla o el token venció | `502` con `instagram_error`. Reintenta más tarde; si sigue, pide reconectar. |
+| La cuenta es de otro workspace | `404`. |
+| Falta el scope | `403` con `missing_scope`. |
+
+Las métricas no llegan por webhook: se consultan cuando las necesitas. Instagram tarda hasta 48 horas en consolidar algunas cifras, así que los últimos días pueden cambiar un poco.
+
+## 9. Errores
 
 Todos los errores tienen la misma forma:
 
@@ -452,7 +559,7 @@ Todos los errores tienen la misma forma:
 
 **Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
 
-## 9. Todos los casos
+## 10. Todos los casos
 
 **Al conectar**
 
@@ -490,7 +597,7 @@ Todos los errores tienen la misma forma:
 | Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
 | Tu webhook falla o tarda más de 10 segundos | Sinapsa reintenta; puedes reenviar a mano desde el panel. |
 
-## 10. Lista para salir a producción
+## 11. Lista para salir a producción
 
 - [ ] Clave `sk_live_…` solo en el backend, con los scopes justos.
 - [ ] Webhook con la firma verificada y deduplicación por `X-Sinapsa-Event-Id`.
@@ -498,5 +605,6 @@ Todos los errores tienen la misma forma:
 - [ ] Manejo de `status: "error"`: mostrar "Reconectar Instagram" y crear una sesión nueva.
 - [ ] Respuestas dentro de la ventana de 24 horas.
 - [ ] Si usas comentarios: scopes `comments:read` y `comments:write`, webhook con `comment.*` y manejo de `comments_not_enabled` (pedir reconectar).
+- [ ] Si usas métricas: scope `insights:read`, manejo de `insights_not_enabled` (pedir reconectar) y de `unavailable`.
 
 **Próximamente:** menciones. Se van a sumar como eventos nuevos sin cambiar nada de lo anterior.

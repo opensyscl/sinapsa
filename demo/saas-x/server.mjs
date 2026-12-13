@@ -156,6 +156,18 @@ createServer(async (req, res) => {
       return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
     }
 
+    // 5a) Métricas de la cuenta y de una publicación
+    const mi = url.pathname.match(/^\/api\/channels\/(\d+)\/(?:media\/(\d+)\/)?insights$/);
+    if (mi && req.method === "GET") {
+      const [, id, mediaId] = mi;
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+      const qs = new URLSearchParams();
+      for (const k of ["since", "until"]) if (/^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get(k) ?? "")) qs.set(k, url.searchParams.get(k));
+      const path = mediaId ? `/channels/${id}/media/${mediaId}/insights` : `/channels/${id}/insights${qs.size ? `?${qs}` : ""}`;
+      const r = await sinapsa("GET", path);
+      return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+    }
+
     // 5b) Comentarios de una cuenta
     const cc = url.pathname.match(/^\/api\/channels\/(\d+)\/comments$/);
     if (cc && req.method === "GET") {

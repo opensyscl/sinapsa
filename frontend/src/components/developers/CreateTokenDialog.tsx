@@ -33,6 +33,7 @@ const SCOPE_DEFINITIONS: { value: string; label: string; helper: string }[] = [
   { value: "messages:write", label: "messages:write", helper: "Enviar mensajes (texto, plantillas, media)." },
   { value: "comments:read", label: "comments:read", helper: "Leer comentarios de Instagram." },
   { value: "comments:write", label: "comments:write", helper: "Responder, responder por privado, ocultar y borrar comentarios." },
+  { value: "insights:read", label: "insights:read", helper: "Leer métricas de Instagram (alcance, interacciones, seguidores)." },
   { value: "conversations:read", label: "conversations:read", helper: "Listar y leer conversaciones." },
   { value: "conversations:write", label: "conversations:write", helper: "Asignar, cerrar, marcar leído." },
   { value: "contacts:read", label: "contacts:read", helper: "Listar y leer contactos." },

@@ -51,6 +51,8 @@ class InstagramLoginService
         // Comentarios: solo si están prendidos y el usuario aceptó instagram_manage_comments
         $hasComments = InstagramBusinessLoginService::commentsEnabled()
             && in_array('instagram_manage_comments', $granted, true);
+        $hasInsights = InstagramBusinessLoginService::insightsEnabled()
+            && in_array('instagram_manage_insights', $granted, true);
 
         $resp = $this->graph->withAccessToken($userToken)->get('/me/accounts', [
             'fields' => 'id,name,access_token,instagram_business_account{id,username,name}',
@@ -102,6 +104,7 @@ class InstagramLoginService
                         'username' => $username,
                         'permissions' => $granted,
                         'comments_enabled' => $hasComments,
+                        'insights_enabled' => $hasInsights,
                     ],
                 ],
             );

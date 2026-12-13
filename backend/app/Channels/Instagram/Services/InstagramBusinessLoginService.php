@@ -35,12 +35,20 @@ class InstagramBusinessLoginService
         return (bool) config('sinapsa.instagram_login.comments_enabled');
     }
 
+    public static function insightsEnabled(): bool
+    {
+        return (bool) config('sinapsa.instagram_login.insights_enabled');
+    }
+
     /** Permisos que se piden al conectar. */
     public static function scopes(): array
     {
         $scopes = (array) config('sinapsa.instagram_login.scopes');
         if (self::commentsEnabled()) {
             $scopes[] = (string) config('sinapsa.instagram_login.comments_scope');
+        }
+        if (self::insightsEnabled()) {
+            $scopes[] = (string) config('sinapsa.instagram_login.insights_scope');
         }
 
         return $scopes;
@@ -50,6 +58,12 @@ class InstagramBusinessLoginService
     public static function channelHasComments(Channel $channel): bool
     {
         return (bool) data_get($channel->config, 'comments_enabled', false);
+    }
+
+    /** ¿Esta cuenta puede leer métricas? Lo decide lo que el usuario aceptó al conectar. */
+    public static function channelHasInsights(Channel $channel): bool
+    {
+        return (bool) data_get($channel->config, 'insights_enabled', false);
     }
 
     public function isConfigured(): bool
@@ -96,6 +110,8 @@ class InstagramBusinessLoginService
         $commentsScope = (string) config('sinapsa.instagram_login.comments_scope');
         // Si Instagram no dice qué se aceptó, asumimos lo pedido
         $hasComments = self::commentsEnabled() && ($granted === null || in_array($commentsScope, $granted, true));
+        $hasInsights = self::insightsEnabled()
+            && ($granted === null || in_array((string) config('sinapsa.instagram_login.insights_scope'), $granted, true));
 
         $long = Http::timeout(10)->get('https://graph.instagram.com/access_token', [
             'grant_type' => 'ig_exchange_token',
@@ -145,6 +161,7 @@ class InstagramBusinessLoginService
                     'account_type' => data_get($me->json(), 'account_type'),
                     'permissions' => $granted ?? self::scopes(),
                     'comments_enabled' => $hasComments,
+                    'insights_enabled' => $hasInsights,
                 ],
             ],
         );

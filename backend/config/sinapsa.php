@@ -41,6 +41,9 @@ return [
         // Las cuentas ya conectadas tienen que volver a conectar para recibir el permiso.
         'comments_enabled' => (bool) env('INSTAGRAM_COMMENTS_ENABLED', false),
         'comments_scope' => 'instagram_business_manage_comments',
+        // Métricas (alcance, interacciones, seguidores): misma regla que comentarios.
+        'insights_enabled' => (bool) env('INSTAGRAM_INSIGHTS_ENABLED', false),
+        'insights_scope' => 'instagram_business_manage_insights',
     ],
 
     'google' => [

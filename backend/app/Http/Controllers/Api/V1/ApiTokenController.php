@@ -19,6 +19,7 @@ class ApiTokenController extends Controller
         '*',
         'messages:read', 'messages:write',
         'comments:read', 'comments:write',
+        'insights:read',
         'conversations:read', 'conversations:write',
         'contacts:read', 'contacts:write',
         'channels:read', 'channels:write',

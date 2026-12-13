@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Channels\ChannelAdapterRegistry;
 use App\Channels\Enums\ChannelType;
+use App\Channels\Instagram\Services\InstagramBusinessLoginService;
 use App\Channels\WhatsAppCloud\Services\MetaEmbeddedSignupService;
 use App\Channels\WhatsAppCloud\Services\WhatsAppTemplateSyncService;
 use App\Exceptions\ApiException;
@@ -15,6 +16,7 @@ use App\Models\Channel;
 use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
@@ -69,6 +71,108 @@ class ChannelController extends Controller
             'data' => $result['data'],
             'meta' => ['next_cursor' => $result['next_cursor']],
         ]);
+    }
+
+    /**
+     * GET /channels/{id}/insights?since=YYYY-MM-DD&until=YYYY-MM-DD — métricas de la cuenta.
+     * Por defecto los últimos 7 días; Instagram permite hasta 30 días por consulta. Se guardan 5 min.
+     */
+    public function insights(Request $request, Channel $channel, ChannelAdapterRegistry $adapters): JsonResponse
+    {
+        $this->assertInsights($request, $channel);
+
+        $tz = 'UTC';
+        try {
+            $until = $request->filled('until') ? Carbon::createFromFormat('!Y-m-d', $request->string('until'), $tz) : Carbon::today($tz);
+            $since = $request->filled('since') ? Carbon::createFromFormat('!Y-m-d', $request->string('since'), $tz) : $until->copy()->subDays(6);
+        } catch (\Throwable) {
+            throw ApiException::invalidRequest('invalid_range', 'since and until must be dates like 2026-12-01.', 'since');
+        }
+        if (! $since || ! $until || $since->gt($until)) {
+            throw ApiException::invalidRequest('invalid_range', 'since must be before until.', 'since');
+        }
+        if ($until->gt(Carbon::today($tz))) {
+            throw ApiException::invalidRequest('invalid_range', 'until cannot be in the future.', 'until');
+        }
+        if ($since->diffInDays($until) > 29) {
+            throw ApiException::invalidRequest('invalid_range', 'Instagram allows at most 30 days per request.', 'since');
+        }
+        if ($since->lt(Carbon::today($tz)->subYears(2))) {
+            throw ApiException::invalidRequest('invalid_range', 'Instagram keeps metrics for the last 2 years only.', 'since');
+        }
+
+        $key = "channel:{$channel->id}:insights:{$since->toDateString()}:{$until->toDateString()}";
+        $result = Cache::get($key) ?? $adapters->for($channel->type)->accountInsights($channel, $since, $until->copy()->endOfDay());
+        $this->throwInsightsError($result);
+        Cache::put($key, $result, 300);
+
+        return response()->json([
+            'object' => 'insights',
+            'channel_id' => $channel->id,
+            'since' => $since->toDateString(),
+            'until' => $until->toDateString(),
+            'profile' => $result['profile'],
+            'metrics' => $result['metrics'],
+            'followers' => $result['followers'],
+            'unavailable' => $result['unavailable'],
+        ]);
+    }
+
+    /** GET /channels/{id}/media/{media_id}/insights — métricas de una publicación. Se guardan 5 min. */
+    public function mediaInsights(Request $request, Channel $channel, string $media, ChannelAdapterRegistry $adapters): JsonResponse
+    {
+        $this->assertInsights($request, $channel);
+        if (! preg_match('/^\d{1,40}$/', $media)) {
+            throw new ApiException(ApiException::TYPE_INVALID_REQUEST, 'media_not_found', 'That post does not belong to this account or no longer exists.', status: 404);
+        }
+
+        $key = "channel:{$channel->id}:media-insights:{$media}";
+        $result = Cache::get($key) ?? $adapters->for($channel->type)->mediaInsights($channel, $media);
+        $this->throwInsightsError($result);
+        Cache::put($key, $result, 300);
+
+        return response()->json([
+            'object' => 'media_insights',
+            'channel_id' => $channel->id,
+            'media' => $result['media'],
+            'metrics' => $result['metrics'],
+            'unavailable' => $result['unavailable'],
+        ]);
+    }
+
+    protected function assertInsights(Request $request, Channel $channel): void
+    {
+        if ($channel->workspace_id !== $request->user()->workspace_id) {
+            throw ApiException::permission('not_found', 'Channel not found in this workspace.');
+        }
+        if ($channel->type !== ChannelType::Instagram->value) {
+            throw ApiException::invalidRequest('channel_type_not_supported', 'Only Instagram channels have insights.');
+        }
+        if (! $channel->isConnected()) {
+            throw ApiException::invalidRequest('channel_not_connected', 'The channel is not connected. Ask the user to reconnect it.');
+        }
+        if (! InstagramBusinessLoginService::channelHasInsights($channel)) {
+            throw ApiException::permission('insights_not_enabled', 'This Instagram account did not grant insights permissions. Ask the user to reconnect it.');
+        }
+    }
+
+    protected function throwInsightsError(array $result): void
+    {
+        if ($result['ok']) {
+            return;
+        }
+        $code = (string) ($result['error_code'] ?? '');
+        $base = explode('/', $code)[0];
+
+        if ($code === 'media_not_found') {
+            throw new ApiException(ApiException::TYPE_INVALID_REQUEST, 'media_not_found', 'That post does not belong to this account or no longer exists.', status: 404);
+        }
+        // Sin permiso en Instagram (lo quitó o nunca lo dio)
+        if (in_array($base, ['10', '200'], true)) {
+            throw ApiException::permission('insights_not_enabled', 'Instagram refused the insights permission. Ask the user to reconnect it.');
+        }
+
+        throw new ApiException(ApiException::TYPE_API, 'instagram_error', 'Instagram did not return the insights: ' . ($result['error_message'] ?? $code), status: 502);
     }
 
     public function show(Request $request, Channel $channel): JsonResponse

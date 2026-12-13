@@ -109,6 +109,35 @@ class InstagramBusinessLoginTest extends TestCase
             && str_contains($r->url(), 'comments'));
     }
 
+    public function test_insights_are_asked_and_saved_when_enabled(): void
+    {
+        config(['sinapsa.instagram_login.insights_enabled' => true]);
+        [, , $jwt] = $this->connectSession();
+        $url = $this->getJson("/api/v1/connect-sessions/{$jwt}/instagram/authorize")->json('url');
+        parse_str(parse_url($url, PHP_URL_QUERY), $q);
+        $this->assertStringContainsString('instagram_business_manage_insights', $q['scope']);
+
+        $this->fakeInstagram(['instagram_business_basic', 'instagram_business_manage_messages', 'instagram_business_manage_insights']);
+        $this->get('/api/oauth/instagram/callback?code=abc&state=' . $jwt);
+
+        $channel = Channel::withoutGlobalScopes()->where('external_id', '17841400000000001')->firstOrFail();
+        $this->assertTrue($channel->config['insights_enabled']);
+    }
+
+    public function test_insights_off_when_not_granted_or_disabled(): void
+    {
+        [, , $jwt] = $this->connectSession();
+        $url = $this->getJson("/api/v1/connect-sessions/{$jwt}/instagram/authorize")->json('url');
+        $this->assertStringNotContainsString('manage_insights', $url);
+
+        config(['sinapsa.instagram_login.insights_enabled' => true]);
+        $this->fakeInstagram(['instagram_business_basic', 'instagram_business_manage_messages']);
+        $this->get('/api/oauth/instagram/callback?code=abc&state=' . $jwt);
+
+        $channel = Channel::withoutGlobalScopes()->where('external_id', '17841400000000001')->firstOrFail();
+        $this->assertFalse($channel->config['insights_enabled']);
+    }
+
     public function test_callback_without_comments_permission_keeps_comments_off(): void
     {
         config(['sinapsa.instagram_login.comments_enabled' => true]);

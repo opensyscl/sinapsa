@@ -679,7 +679,7 @@ Te llega `mention.received` cuando alguien etiqueta a la cuenta (@cuenta) en alg
 |---|---|---|
 | `caption` | En el texto de una publicación de otra persona | `media_id` y, si Instagram lo deja leer, `text`, `author`, `permalink` y `media_url`. |
 | `comment` | En un comentario, en una publicación de otra persona | `media_id`, `comment_id` y, si Instagram lo deja leer, `text` y `author`. |
-| `story` | En una historia | `message_id`, `contact_id` y `media_url` (el enlace de la historia, vence en 24 horas). |
+| `story` | En una historia | `message_id`, `contact_id` y `media_url` (el enlace de la historia, vence en 24 horas). `author` y `text` vienen en `null`: quién fue lo sabes por `contact_id`. |
 
 Si la etiquetan en una publicación de la propia cuenta, no es una mención: llega como comentario (`comment.received`, sección 7).
 
@@ -721,6 +721,7 @@ Usa el mismo permiso que los comentarios: si la cuenta tiene `comments_enabled`,
 | Meta repite el aviso | No te llega dos veces. |
 | La etiquetan en una publicación propia | No es mención: llega `comment.received`. |
 | La cuenta que etiqueta es privada | Instagram no avisa. |
+| Etiqueta en una historia de alguien que aún no tiene nombre en tus contactos | Llega igual, con `author: null`; usa `contact_id`. |
 | La cuenta no aceptó el permiso de comentarios | No llegan menciones de publicaciones ni comentarios; las de historias sí, porque llegan como mensaje. |
 | Falta el scope | `403` con `missing_scope`. |
 

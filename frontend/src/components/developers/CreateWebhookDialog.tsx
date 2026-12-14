@@ -46,6 +46,8 @@ const EVENT_DEFINITIONS: { value: string; label: string; helper: string }[] = [
   { value: "mention.received", label: "mention.received", helper: "Etiquetaron a la cuenta en una publicación, comentario o historia." },
   { value: "media.*", label: "media.*", helper: "Todos los eventos de publicaciones de Instagram." },
   { value: "media.reactions_updated", label: "media.reactions_updated", helper: "Cambiaron los me gusta o comentarios de una publicación (se revisa cada 10 min)." },
+  { value: "media.published", label: "media.published", helper: "Se publicó en Instagram una publicación pedida por API." },
+  { value: "media.publish_failed", label: "media.publish_failed", helper: "No se pudo publicar; trae el código y el motivo." },
 ];
 
 export function CreateWebhookDialog({

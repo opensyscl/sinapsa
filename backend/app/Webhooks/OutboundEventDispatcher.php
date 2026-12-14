@@ -6,6 +6,7 @@ use App\Jobs\DeliverWebhookJob;
 use App\Models\Comment;
 use App\Models\MediaStat;
 use App\Models\Mention;
+use App\Models\Publication;
 use App\Models\Message;
 use App\Models\WaTemplate;
 use App\Models\WebhookDelivery;
@@ -79,6 +80,16 @@ class OutboundEventDispatcher
             'mention.received',
             $mention->workspace_id,
             fn (Workspace $w) => $this->builder->forMention($mention, $w),
+        );
+    }
+
+    /** `media.published` o `media.publish_failed`: terminó una publicación pedida por API. */
+    public function publicationEvent(string $eventType, Publication $publication): void
+    {
+        $this->emit(
+            $eventType,
+            $publication->workspace_id,
+            fn (Workspace $w) => $this->builder->forPublication($eventType, $publication, $w),
         );
     }
 

@@ -11,6 +11,7 @@ use App\Models\Comment;
 use App\Models\Conversation;
 use App\Models\MediaStat;
 use App\Models\Mention;
+use App\Models\Publication;
 use App\Models\Message;
 use App\Models\WaTemplate;
 use App\Models\Workspace;
@@ -113,6 +114,23 @@ class EventPayloadBuilder
             'data' => [
                 'channel' => $this->channel($mention->channel),
                 'mention' => $mention->toPublicArray(),
+            ],
+        ];
+    }
+
+    /** Payload para `media.published` y `media.publish_failed`. */
+    public function forPublication(string $eventType, Publication $publication, Workspace $workspace): array
+    {
+        $publication->loadMissing('channel');
+
+        return [
+            'id' => self::newEventId(),
+            'type' => $eventType,
+            'workspace_id' => $workspace->id,
+            'occurred_at' => now()->toIso8601String(),
+            'data' => [
+                'channel' => $this->channel($publication->channel),
+                'publication' => $publication->toPublicArray(),
             ],
         ];
     }

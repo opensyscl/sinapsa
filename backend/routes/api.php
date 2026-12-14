@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\PublicIntegrationController;
 use App\Http\Controllers\Api\V1\PublicCommentController;
 use App\Http\Controllers\Api\V1\PublicMentionController;
+use App\Http\Controllers\Api\V1\PublicPublicationController;
 use App\Http\Controllers\Api\V1\PublicReactionController;
 use App\Http\Controllers\Api\V1\PublicMessageController;
 use App\Http\Controllers\Api\V1\TemplateController;
@@ -210,6 +211,17 @@ Route::middleware(['auth:api-token', 'log.api', 'idempotency'])->prefix('v1')->n
     Route::get('mentions', [PublicMentionController::class, 'index'])
         ->middleware('scope:mentions:read')
         ->name('mentions.index');
+
+    // Publicar en Instagram (imagen, carrusel, reel o historia). El resultado llega por webhook.
+    Route::post('channels/{channel}/publications', [PublicPublicationController::class, 'store'])
+        ->middleware('scope:publications:write')
+        ->name('publications.store');
+    Route::get('publications', [PublicPublicationController::class, 'index'])
+        ->middleware('scope:publications:read')
+        ->name('publications.index');
+    Route::get('publications/{publication}', [PublicPublicationController::class, 'show'])
+        ->middleware('scope:publications:read')
+        ->name('publications.show');
 });
 
 // Connect Session — el cliente SaaS (sk_) o el dashboard (Sanctum) inician el flujo de conexión

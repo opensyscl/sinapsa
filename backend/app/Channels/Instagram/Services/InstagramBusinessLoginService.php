@@ -40,6 +40,11 @@ class InstagramBusinessLoginService
         return (bool) config('sinapsa.instagram_login.insights_enabled');
     }
 
+    public static function publishEnabled(): bool
+    {
+        return (bool) config('sinapsa.instagram_login.publish_enabled');
+    }
+
     /** Permisos que se piden al conectar. */
     public static function scopes(): array
     {
@@ -49,6 +54,9 @@ class InstagramBusinessLoginService
         }
         if (self::insightsEnabled()) {
             $scopes[] = (string) config('sinapsa.instagram_login.insights_scope');
+        }
+        if (self::publishEnabled()) {
+            $scopes[] = (string) config('sinapsa.instagram_login.publish_scope');
         }
 
         return $scopes;
@@ -64,6 +72,12 @@ class InstagramBusinessLoginService
     public static function channelHasInsights(Channel $channel): bool
     {
         return (bool) data_get($channel->config, 'insights_enabled', false);
+    }
+
+    /** ¿Esta cuenta puede publicar? Lo decide lo que el usuario aceptó al conectar. */
+    public static function channelHasPublish(Channel $channel): bool
+    {
+        return (bool) data_get($channel->config, 'publish_enabled', false);
     }
 
     public function isConfigured(): bool
@@ -112,6 +126,8 @@ class InstagramBusinessLoginService
         $hasComments = self::commentsEnabled() && ($granted === null || in_array($commentsScope, $granted, true));
         $hasInsights = self::insightsEnabled()
             && ($granted === null || in_array((string) config('sinapsa.instagram_login.insights_scope'), $granted, true));
+        $hasPublish = self::publishEnabled()
+            && ($granted === null || in_array((string) config('sinapsa.instagram_login.publish_scope'), $granted, true));
 
         $long = Http::timeout(10)->get('https://graph.instagram.com/access_token', [
             'grant_type' => 'ig_exchange_token',
@@ -162,6 +178,7 @@ class InstagramBusinessLoginService
                     'permissions' => $granted ?? self::scopes(),
                     'comments_enabled' => $hasComments,
                     'insights_enabled' => $hasInsights,
+                    'publish_enabled' => $hasPublish,
                 ],
             ],
         );

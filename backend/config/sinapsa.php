@@ -44,6 +44,9 @@ return [
         // Métricas (alcance, interacciones, seguidores): misma regla que comentarios.
         'insights_enabled' => (bool) env('INSTAGRAM_INSIGHTS_ENABLED', false),
         'insights_scope' => 'instagram_business_manage_insights',
+        // Publicar (imagen, carrusel, reel, historia): misma regla que comentarios.
+        'publish_enabled' => (bool) env('INSTAGRAM_PUBLISH_ENABLED', false),
+        'publish_scope' => 'instagram_business_content_publish',
     ],
 
     'google' => [

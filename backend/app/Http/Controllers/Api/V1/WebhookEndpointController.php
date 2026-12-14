@@ -39,6 +39,8 @@ class WebhookEndpointController extends Controller
         'mention.received',
         'media.*',            // publicaciones de Instagram
         'media.reactions_updated',
+        'media.published',
+        'media.publish_failed',
         'template.*',         // toda la familia template.*
         'template.status_updated',
         'webhook.test',       // evento dummy del endpoint de testeo

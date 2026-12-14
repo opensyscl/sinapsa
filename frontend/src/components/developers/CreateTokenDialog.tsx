@@ -36,6 +36,8 @@ const SCOPE_DEFINITIONS: { value: string; label: string; helper: string }[] = [
   { value: "insights:read", label: "insights:read", helper: "Leer métricas de Instagram (alcance, interacciones, seguidores)." },
   { value: "reactions:read", label: "reactions:read", helper: "Leer reacciones a mensajes y cambios de me gusta en publicaciones." },
   { value: "mentions:read", label: "mentions:read", helper: "Leer cuando etiquetan a la cuenta en publicaciones, comentarios o historias." },
+  { value: "publications:read", label: "publications:read", helper: "Ver las publicaciones creadas por API y su estado." },
+  { value: "publications:write", label: "publications:write", helper: "Publicar imágenes, carruseles, reels e historias en Instagram." },
   { value: "conversations:read", label: "conversations:read", helper: "Listar y leer conversaciones." },
   { value: "conversations:write", label: "conversations:write", helper: "Asignar, cerrar, marcar leído." },
   { value: "contacts:read", label: "contacts:read", helper: "Listar y leer contactos." },

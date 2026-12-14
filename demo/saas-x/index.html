@@ -34,6 +34,7 @@
       .btn.text { padding: 0; height: auto; color: var(--muted); font-weight: 500; }
       .btn.text:hover { color: var(--ink); }
       input, select { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+      textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; resize: vertical; }
       label { display: block; font-size: 13px; font-weight: 500; margin: 0 0 6px; }
       .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 
@@ -291,8 +292,44 @@
           <button data-ig="comentarios">Comentarios</button>
           <button data-ig="reacciones">Reacciones</button>
           <button data-ig="menciones">Menciones</button>
+          <button data-ig="publicar">Publicar</button>
           <button data-ig="metricas">Métricas</button>
         </nav>
+
+        <!-- Publicar en Instagram -->
+        <section id="t-publicar" class="hidden">
+          <div class="title-row">
+            <div>
+              <h1>Publicar</h1>
+              <p class="muted" style="margin: 0" id="pb-sub"></p>
+            </div>
+          </div>
+          <div id="pb-empty" class="card empty hidden">
+            <svg width="40" height="40"><use href="#i-cam" /></svg>
+            <h2 id="pb-empty-title">Conecta tu Instagram</h2>
+            <p class="muted" id="pb-empty-text">Publica imágenes, carruseles, reels e historias sin salir de Web X.</p>
+            <button class="btn primary" id="pb-connect">Conectar Instagram</button>
+          </div>
+          <div id="pb-main" class="hidden" style="display: grid; gap: 16px">
+            <form class="card form" id="f-publish">
+              <div>
+                <label for="pb-type">Tipo</label>
+                <select id="pb-type">
+                  <option value="image">Imagen</option>
+                  <option value="carousel">Carrusel (2 a 10)</option>
+                  <option value="reel">Reel</option>
+                  <option value="story">Historia</option>
+                </select>
+              </div>
+              <div><label for="pb-urls">Enlaces de las fotos o videos, uno por línea</label><textarea id="pb-urls" rows="3" required placeholder="https://…/foto.jpg"></textarea></div>
+              <div id="pb-caption-row"><label for="pb-caption">Texto</label><textarea id="pb-caption" rows="3" maxlength="2200"></textarea></div>
+              <button class="btn primary" id="pb-save" style="justify-content: center">Publicar</button>
+              <div id="pb-msg" class="note hidden" role="status"></div>
+            </form>
+            <div id="pb-error" class="note bad hidden"></div>
+            <div id="pb-list" class="card rxlist"></div>
+          </div>
+        </section>
 
         <!-- Menciones de Instagram -->
         <section id="t-menciones" class="hidden">
@@ -534,7 +571,7 @@
       };
       let me = store.get();
       let tab = "agenda";
-      const IG_TABS = ["mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "metricas"];
+      const IG_TABS = ["mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "publicar", "metricas"];
       let igTab = "mensajes"; // la última subsección de Instagram que se abrió
       let choosing = false;
       let draft = [];
@@ -606,7 +643,7 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const current = choosing || !me.wants ? "elegir" : tab;
-        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "publicar", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
         const inIg = IG_TABS.includes(current);
         $("ig-nav").classList.toggle("hidden", !inIg);
@@ -622,6 +659,7 @@
         if (current === "metricas") renderInsights();
         if (current === "reacciones") renderReactions();
         if (current === "menciones") renderMentions();
+        if (current === "publicar") renderPublish();
       }
       document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab === "instagram" ? igTab : b.dataset.tab; if (me.wants) choosing = false; show(); }));
       document.querySelectorAll("#ig-nav button").forEach((b) => (b.onclick = () => { tab = b.dataset.ig; if (tab === "publicaciones") openPost = null; show(); }));
@@ -727,6 +765,7 @@
       $("met-connect").onclick = () => connect(["instagram"]);
       $("rx-connect").onclick = () => connect(["instagram"]);
       $("mn-connect").onclick = () => connect(["instagram"]);
+      $("pb-connect").onclick = () => connect(["instagram"]);
 
       // ---------- Mensajes ----------
       // Web X no recibe webhooks en esta demo: pregunta a Sinapsa cada 5 s mientras la pestaña está abierta
@@ -947,6 +986,79 @@
         openForm = r.ok ? null : openForm;
         await loadComments();
         renderCommentList();
+      }
+
+      // ---------- Publicar ----------
+      async function renderPublish() {
+        $("pb-sub").textContent = "Cargando…";
+        await loadChannels();
+        const ig = instagram();
+        const enabled = !!ig?.config?.publish_enabled;
+        $("pb-empty").classList.toggle("hidden", !!ig && enabled);
+        $("pb-main").classList.toggle("hidden", !ig || !enabled);
+        if (!ig) return ($("pb-sub").textContent = "Aún no conectas tu Instagram.");
+        if (!enabled) {
+          $("pb-sub").textContent = `${ig.display_name} no tiene permiso para publicar.`;
+          $("pb-empty-title").textContent = "Vuelve a conectar tu Instagram";
+          $("pb-empty-text").textContent = "Al reconectar, Instagram te pide el permiso para publicar.";
+          $("pb-connect").textContent = "Reconectar Instagram";
+          return;
+        }
+        $("pb-sub").textContent = `Se publica en ${ig.display_name}. Instagram descarga los archivos desde el enlace: tienen que ser públicos.`;
+        await loadPublications();
+        poll = setInterval(loadPublications, 5000);
+      }
+
+      $("pb-type").onchange = () => $("pb-caption-row").classList.toggle("hidden", $("pb-type").value === "story");
+
+      $("f-publish").onsubmit = async (e) => {
+        e.preventDefault();
+        const ig = instagram();
+        if (!ig) return;
+        const type = $("pb-type").value;
+        const media = $("pb-urls").value.split("\n").map((u) => u.trim()).filter(Boolean)
+          .map((url) => ({ type: /\.(mp4|mov)(\?|$)/i.test(url) || type === "reel" ? "video" : "image", url }));
+        const body = { type, media };
+        if (type !== "story" && $("pb-caption").value.trim()) body.caption = $("pb-caption").value.trim();
+        $("pb-save").disabled = true;
+        const r = await api("POST", `/api/channels/${ig.id}/publications`, body);
+        $("pb-save").disabled = false;
+        const msg = $("pb-msg");
+        msg.classList.remove("hidden");
+        msg.classList.toggle("ok", r.ok);
+        msg.classList.toggle("bad", !r.ok);
+        msg.textContent = r.ok ? "En cola. Instagram tarda unos segundos, o unos minutos si es video." : r.data?.error?.message ?? "No se pudo publicar.";
+        if (r.ok) {
+          $("pb-urls").value = "";
+          $("pb-caption").value = "";
+          loadPublications();
+        }
+      };
+
+      async function loadPublications() {
+        const ig = instagram();
+        if (!ig) return;
+        const r = await api("GET", `/api/channels/${ig.id}/publications`);
+        if (!r.ok) {
+          $("pb-error").textContent = r.data?.error?.message ?? "No se pudieron cargar las publicaciones.";
+          return $("pb-error").classList.remove("hidden");
+        }
+        $("pb-error").classList.add("hidden");
+        const list = r.data.data ?? [];
+        $("pb-list").innerHTML = list.length ? list.map(publicationHtml).join("") : `<p class="none muted">Todavía no publicas nada desde Web X.</p>`;
+      }
+
+      const PUB_TYPE = { image: "Imagen", carousel: "Carrusel", reel: "Reel", story: "Historia" };
+      const PUB_STATUS = { queued: "En cola", processing: "Procesando", published: "Publicada", failed: "No se pudo publicar" };
+      function publicationHtml(p) {
+        const first = p.media?.[0];
+        const face = first?.type === "image" ? `<img class="face" src="${esc(first.url)}" alt="" referrerpolicy="no-referrer" />` : `<span class="face">▶</span>`;
+        const tag = p.permalink ? "a" : "div";
+        const detail = p.status === "failed" ? p.error?.message ?? "" : p.caption ?? "";
+        return `<${tag} class="rx" ${p.permalink ? `href="${esc(p.permalink)}" target="_blank" rel="noreferrer"` : ""}>${face}
+          <span class="txt"><b>${PUB_TYPE[p.type] ?? p.type}</b> · ${PUB_STATUS[p.status] ?? p.status}
+            <span class="muted">${esc(detail)}</span></span>
+          <span class="when small muted">${esc(dayTime(p.published_at ?? p.created_at))}</span></${tag}>`;
       }
 
       // ---------- Menciones ----------

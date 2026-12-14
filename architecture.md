@@ -534,6 +534,9 @@ POST   /api/v1/comments/{id}/hide           { hidden } comments:write
 DELETE /api/v1/comments/{id}                           comments:write
 GET    /api/v1/reactions?kind=message|media&channel_id reactions:read  historial de reacciones
 GET    /api/v1/mentions?kind=caption|comment|story     mentions:read   menciones de la cuenta
+POST   /api/v1/channels/{id}/publications              publications:write  202, resultado por media.published / media.publish_failed
+GET    /api/v1/publications?channel_id&status&type     publications:read
+GET    /api/v1/publications/{id}                       publications:read
 ```
 
 Reacciones:
@@ -542,7 +545,9 @@ Reacciones:
 
 Menciones: webhook `mentions` (`changes[].value {media_id, comment_id}`), se suscribe junto con `comments` porque usa el mismo permiso. Meta solo manda ids: el job pide texto y autor a Instagram fuera de la transacción y, si no puede leerlos, guarda la mención con null. Las menciones en historias llegan como DM con adjunto `story_mention`: se guarda el mensaje y además la mención. Tabla `mentions` con `dedupe_key` único por canal. `instagram:resubscribe-webhooks` vuelve a suscribir las cuentas ya conectadas cuando se suma un campo. En la app de Meta, el campo `mentions` hay que activarlo en Casos de uso → API de Instagram → "API setup with Unified login" → Configurar webhooks; la configuración heredada con inicio de sesión de Instagram no lo muestra. Probado en prod el 2026-12-14 con una mención en historia (llega con `author` null y `contact_id`).
 
-Guía para integradores: `frontend/content/docs/integracion-instagram.md` (secciones 7 a 10 y todos los casos en la 12).
+Publicar: body `{ type: image|carousel|reel|story, media: [{type: image|video, url}], caption?, share_to_feed?, client_reference? }`. Tabla `publications` (queued → processing → published | failed). Job `PublishInstagramMedia` en la cola `outbound`, por pasos retomables: crea los contenedores (`POST /{ig}/media`; en carrusel uno por hijo con `is_carousel_item` y luego el padre `CAROUSEL` con `children`) guardando cada id apenas se crea, espera `status_code=FINISHED` con `release(15)` hasta 20 min, y `POST /{ig}/media_publish`. Un contenedor solo se publica una vez, así que reintentar no duplica. Errores permanentes (100, 9 tope de 100 por día, 10/200, 190) fallan con código público (`media_invalid`, `publish_limit_reached`, `publish_not_enabled`); los pasajeros (4, 17, 32, 613, 1, 2, 5xx, sin conexión) se reintentan 4 veces (10 s, 30 s, 2 min, 10 min) contando en `error_retries`. Permiso `instagram_business_content_publish` (con Facebook: `instagram_content_publish`) detrás de `INSTAGRAM_PUBLISH_ENABLED`, misma regla que comentarios y métricas; queda en `channel.config.publish_enabled`.
+
+Guía para integradores: `frontend/content/docs/integracion-instagram.md` (secciones 7 a 11 y todos los casos en la 13).
 
 ### Conversaciones / contactos
 ```
@@ -602,6 +607,7 @@ POST   /api/v1/billing/upgrade           { plan_code }
 | `comment.received` / `comment.sent` / `comment.hidden` / `comment.unhidden` / `comment.deleted` / `comment.failed` | Comentarios de Instagram |
 | `mention.received` | Etiquetaron a la cuenta en una publicación, comentario o historia ajena |
 | `media.reactions_updated` | Cambiaron los me gusta o comentarios de una publicación IG (revisión cada 10 min) |
+| `media.published` / `media.publish_failed` | Terminó una publicación pedida por API (`data.publication`) |
 | `template.status_updated` | Meta aprobó/rechazó |
 | `channel.disconnected` | Token revoked / desconexión |
 | `channel.error` | Falla persistente |

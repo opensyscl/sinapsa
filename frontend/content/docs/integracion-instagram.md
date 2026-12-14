@@ -43,6 +43,7 @@ Hay dos tramos. Tu usuario le da permisos a **Sinapsa** en la ventana de Instagr
 | `instagram_business_manage_messages` | Leer y responder los mensajes directos. | En uso |
 | `instagram_business_manage_comments` | Leer, responder, ocultar y borrar comentarios, y saber cuando etiquetan a la cuenta. | En uso cuando Sinapsa tiene los comentarios activos (ver secciones 7 y 10) |
 | `instagram_business_manage_insights` | Leer métricas: alcance, vistas, interacciones y seguidores. | En uso cuando Sinapsa tiene las métricas activas (ver sección 8) |
+| `instagram_business_content_publish` | Publicar imágenes, carruseles, reels e historias. | En uso cuando Sinapsa tiene la publicación activa (ver sección 11) |
 
 **Con "Continuar con Facebook"**
 
@@ -52,12 +53,13 @@ Hay dos tramos. Tu usuario le da permisos a **Sinapsa** en la ventana de Instagr
 | `instagram_manage_messages` | Leer y responder los mensajes directos. |
 | `instagram_manage_comments` | Leer, responder, ocultar y borrar comentarios. |
 | `instagram_manage_insights` | Leer métricas de la cuenta y de cada publicación. |
+| `instagram_content_publish` | Publicar imágenes, carruseles, reels e historias. |
 | `pages_show_list` | Ver la lista de páginas de quien conecta. |
 | `pages_manage_metadata` | Suscribir los avisos de mensajes a la página. |
 | `pages_read_engagement` | Meta lo exige junto con los anteriores. |
 | `business_management` | Llegar a cuentas dentro de un portafolio comercial. |
 
-Sinapsa **nunca** pide permiso para publicar ni ve la contraseña. La descripción oficial de cada permiso está en la [referencia de permisos de Meta](https://developers.facebook.com/docs/permissions).
+Sinapsa **nunca** ve la contraseña, y solo publica lo que tu app le pide por API (sección 11). La descripción oficial de cada permiso está en la [referencia de permisos de Meta](https://developers.facebook.com/docs/permissions).
 
 ## 2. Crear la sesión de conexión (backend)
 
@@ -725,7 +727,89 @@ Usa el mismo permiso que los comentarios: si la cuenta tiene `comments_enabled`,
 | La cuenta no aceptó el permiso de comentarios | No llegan menciones de publicaciones ni comentarios; las de historias sí, porque llegan como mensaje. |
 | Falta el scope | `403` con `missing_scope`. |
 
-## 11. Errores
+## 11. Publicar
+
+Publica en la cuenta conectada una imagen, un carrusel, un reel o una historia. Instagram descarga los archivos desde la URL que mandes: tiene que ser `https` y pública, sin inicio de sesión ni enlaces que vencen en menos de una hora.
+
+Necesitas el scope `publications:write` y que la cuenta haya aceptado el permiso de publicar (`config.publish_enabled: true` en `GET /api/v1/channels/{id}`). Si no lo tiene, recibes `403 publish_not_enabled`: pide al usuario que vuelva a conectar.
+
+```bash
+curl -X POST https://api.sinapsahq.com/api/v1/channels/12/publications \
+  -H "Authorization: Bearer sk_live_…" \
+  -H "Idempotency-Key: post-42" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "carousel",
+    "caption": "Nueva colección",
+    "media": [
+      { "type": "image", "url": "https://cdn.tuapp.com/a.jpg" },
+      { "type": "video", "url": "https://cdn.tuapp.com/b.mp4" }
+    ],
+    "client_reference": "post-42"
+  }'
+```
+
+| `type` | `media` | Notas |
+|---|---|---|
+| `image` | 1 imagen | JPEG. |
+| `carousel` | 2 a 10 imágenes o videos | Un solo `caption` para todo el carrusel. |
+| `reel` | 1 video | `share_to_feed` (por defecto `true`): si también sale en el perfil. |
+| `story` | 1 imagen o video | Sin `caption`: Instagram no lo permite en historias. |
+
+`caption` admite hasta 2200 caracteres. `client_reference` es tuyo (hasta 255): vuelve igual en la respuesta y en los eventos.
+
+Responde `202` con la publicación en `status: "queued"`. Sinapsa la publica en cola: crea el contenido en Instagram, espera a que procese el video (de segundos a unos minutos) y publica. El resultado llega por webhook:
+
+```json
+{
+  "id": "evt_01JF...",
+  "type": "media.published",
+  "workspace_id": 1,
+  "occurred_at": "2026-12-14T15:02:11+00:00",
+  "data": {
+    "channel": { "id": 12, "type": "instagram", "display_name": "Instagram @tienda" },
+    "publication": {
+      "id": 31, "object": "publication", "channel_id": 12, "type": "carousel",
+      "caption": "Nueva colección",
+      "media": [{ "type": "image", "url": "https://cdn.tuapp.com/a.jpg" }, { "type": "video", "url": "https://cdn.tuapp.com/b.mp4" }],
+      "share_to_feed": null,
+      "client_reference": "post-42",
+      "status": "published",
+      "media_id": "18050000000000001",
+      "permalink": "https://www.instagram.com/p/ABC123/",
+      "error": null,
+      "created_at": "2026-12-14T15:01:40+00:00",
+      "published_at": "2026-12-14T15:02:11+00:00"
+    }
+  }
+}
+```
+
+Si falla llega `media.publish_failed`, con la misma forma, `status: "failed"` y `error: { code, message }`. El `media_id` sirve para comentarios (sección 7), métricas (sección 8) y `GET /channels/{id}/media`.
+
+**Consultar**
+
+`GET /api/v1/publications` (scope `publications:read`), de la más nueva a la más vieja. Filtros: `channel_id`, `status` (`queued`, `processing`, `published` o `failed`), `type`, `limit` (1 a 200) y `cursor`. Una sola: `GET /api/v1/publications/{id}`.
+
+**Todos los casos**
+
+| Caso | Qué pasa |
+|---|---|
+| Sale bien | `202`, y luego `media.published` con `media_id` y `permalink`. |
+| Video largo | Queda en `processing`; Sinapsa revisa cada 15 segundos hasta 20 minutos. Si no termina, `media.publish_failed` con `media_processing_timeout`. |
+| Instagram no puede procesar el archivo (formato, tamaño, proporción) | `media.publish_failed` con `media_processing_failed` o `media_invalid` y el motivo de Instagram. |
+| La URL no se puede descargar | `media.publish_failed` con `media_invalid`. |
+| Llegó a 100 publicaciones en 24 horas (tope de Instagram) | `media.publish_failed` con `publish_limit_reached`. Prueba más tarde. |
+| Quitó el permiso en Instagram | `media.publish_failed` con `publish_not_enabled`. Pide reconectar. |
+| Token vencido o cambió la contraseña | `media.publish_failed` con `190`. Pide reconectar. |
+| La cuenta está desconectada | `422 channel_not_connected` al pedirla, o `media.publish_failed` con ese código si se desconectó en el camino. |
+| Instagram no responde o pide esperar | Sinapsa reintenta 4 veces (10 s, 30 s, 2 min y 10 min); si sigue fallando, `media.publish_failed` con el último código. |
+| Se corta a la mitad | Sinapsa retoma donde quedó y nunca publica dos veces lo mismo. |
+| Repites el `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se crea otra publicación. Sin la llave, sí se crea otra. |
+| Cuerpo inválido | `422` con `invalid_type`, `missing_media`, `invalid_media_type`, `invalid_media_url`, `invalid_media` (cantidad o tipo que no corresponde), `caption_not_allowed`, `caption_too_long` o `invalid_client_reference`. |
+| Falta el scope | `403` con `missing_scope`. |
+
+## 12. Errores
 
 Todos los errores tienen la misma forma:
 
@@ -743,7 +827,7 @@ Todos los errores tienen la misma forma:
 
 **Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
 
-## 12. Todos los casos
+## 13. Todos los casos
 
 **Al conectar**
 
@@ -774,6 +858,7 @@ Todos los errores tienen la misma forma:
 | Reaccionan a un mensaje | `message.reaction` (ver sección 5). |
 | Cambian los me gusta o comentarios de una publicación | `media.reactions_updated`, hasta 10 minutos después (ver sección 9). |
 | Etiquetan a la cuenta | `mention.received` (ver sección 10). |
+| Publicas por API | `202` y luego `media.published` o `media.publish_failed` (ver sección 11). |
 | Respondes dentro de 24 horas | `202` y luego `message.sent` (o `message.failed`). |
 | Respondes pasadas 24 horas | `400` con `outside_24h_window`; no se envía. |
 | Mandas un tipo que Instagram no acepta (audio, documento, plantilla…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image` o `video`. |
@@ -784,7 +869,7 @@ Todos los errores tienen la misma forma:
 | Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
 | Tu webhook falla o tarda más de 10 segundos | Sinapsa reintenta; puedes reenviar a mano desde el panel. |
 
-## 13. Lista para salir a producción
+## 14. Lista para salir a producción
 
 - [ ] Clave `sk_live_…` solo en el backend, con los scopes justos.
 - [ ] Webhook con la firma verificada y deduplicación por `X-Sinapsa-Event-Id`.
@@ -795,5 +880,4 @@ Todos los errores tienen la misma forma:
 - [ ] Si usas menciones: scope `mentions:read` y webhook con `mention.*`. Los campos de texto y autor pueden venir en `null`.
 - [ ] Si usas reacciones de publicaciones: scope `reactions:read`, webhook con `media.*` y la idea clara de que llegan con hasta 10 minutos de atraso y sin decir quién fue.
 - [ ] Si usas métricas: scope `insights:read`, manejo de `insights_not_enabled` (pedir reconectar) y de `unavailable`.
-
-**Próximamente:** publicar contenido. Se va a sumar sin cambiar nada de lo anterior.
+- [ ] Si publicas: scopes `publications:write` y `publications:read`, webhook con `media.*`, URLs `https` públicas, `Idempotency-Key` en cada `POST` y manejo de `publish_not_enabled` (pedir reconectar) y `publish_limit_reached`.

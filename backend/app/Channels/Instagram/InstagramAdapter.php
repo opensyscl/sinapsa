@@ -394,6 +394,96 @@ class InstagramAdapter implements ChannelAdapter
         return ['ok' => true, 'values' => $values, 'unavailable' => $unavailable];
     }
 
+    // ─── Publicar ───────────────────────────────────────────────────────
+
+    /**
+     * Crea un contenedor de publicación. `$params` ya trae image_url o video_url, media_type,
+     * caption, children, is_carousel_item o share_to_feed según el tipo. Devuelve su id.
+     */
+    public function createMediaContainer(Channel $channel, array $params): SendResult
+    {
+        return $this->publishCall($channel, 'create_container', fn ($http) => $http->asForm()
+            ->post("/{$channel->external_id}/media", $params), 'id');
+    }
+
+    /**
+     * Estado de un contenedor: FINISHED (listo), IN_PROGRESS (procesando el video),
+     * ERROR o EXPIRED (no se puede publicar). `ok=false` si Instagram no respondió.
+     *
+     * @return array{ok: bool, status: ?string, detail: ?string, error_code: ?string, error_message: ?string}
+     */
+    public function mediaContainerStatus(Channel $channel, string $containerId): array
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return ['ok' => false, 'status' => null, 'detail' => null, 'error_code' => 'channel_no_token', 'error_message' => 'Channel sin access_token configurado.'];
+        }
+
+        $response = $this->graphFor($channel)->withAccessToken($token)
+            ->get("/{$containerId}", ['fields' => 'status_code,status']);
+        if (! $response->successful()) {
+            $f = $this->failure($response);
+
+            return ['ok' => false, 'status' => null, 'detail' => null, 'error_code' => $f->error_code, 'error_message' => $f->error_message];
+        }
+
+        return [
+            'ok' => true,
+            'status' => data_get($response->json(), 'status_code'),
+            'detail' => data_get($response->json(), 'status'),
+            'error_code' => null,
+            'error_message' => null,
+        ];
+    }
+
+    /** Publica un contenedor listo. Devuelve el id de la publicación en external_id. */
+    public function publishMediaContainer(Channel $channel, string $containerId): SendResult
+    {
+        return $this->publishCall($channel, 'publish', fn ($http) => $http->asForm()
+            ->post("/{$channel->external_id}/media_publish", ['creation_id' => $containerId]), 'id');
+    }
+
+    /** Enlace de una publicación recién hecha. Null si Instagram no lo devuelve; nunca lanza. */
+    public function mediaPermalink(Channel $channel, string $mediaId): ?string
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return null;
+        }
+        try {
+            $r = $this->graphFor($channel)->withAccessToken($token)->get("/{$mediaId}", ['fields' => 'permalink']);
+
+            return $r->successful() ? data_get($r->json(), 'permalink') : null;
+        } catch (\Throwable $e) {
+            Log::warning('meta.instagram.permalink_failed', ['channel_id' => $channel->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    protected function publishCall(Channel $channel, string $action, callable $call, string $idKey): SendResult
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return new SendResult(success: false, error_code: 'channel_no_token', error_message: 'Channel sin access_token configurado.');
+        }
+
+        $response = $call($this->graphFor($channel)->withAccessToken($token));
+
+        Log::info('meta.graph.publish.instagram', [
+            'channel_id' => $channel->id,
+            'action' => $action,
+            'status' => $response->status(),
+            'response_body' => $response->json(),
+        ]);
+
+        if ($response->successful() && data_get($response->json(), $idKey)) {
+            return new SendResult(success: true, external_id: (string) data_get($response->json(), $idKey), raw_response: $response->json());
+        }
+
+        return $this->failure($response);
+    }
+
     /** Inicio de sesión de Instagram → graph.instagram.com; con Facebook → graph.facebook.com */
     protected function graphFor(Channel $channel): MetaGraphClient
     {

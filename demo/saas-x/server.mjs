@@ -189,6 +189,29 @@ createServer(async (req, res) => {
       return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
     }
 
+    // 5e) Publicar en Instagram y ver lo publicado desde Web X
+    const pb = url.pathname.match(/^\/api\/channels\/(\d+)\/publications$/);
+    if (pb) {
+      const id = pb[1];
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+      if (req.method === "GET") {
+        const path = `/publications?channel_id=${id}&limit=50`;
+        const r = await sinapsa("GET", path);
+        return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+      }
+      if (req.method === "POST") {
+        const { type, media, caption } = await readJson(req);
+        const body = {
+          type: String(type ?? ""),
+          media: Array.isArray(media) ? media.slice(0, 10).map((m) => ({ type: String(m?.type ?? ""), url: String(m?.url ?? "") })) : [],
+          ...(caption ? { caption: String(caption).slice(0, 2200) } : {}),
+          client_reference: `webx-${user}`.slice(0, 255),
+        };
+        const r = await sinapsa("POST", `/channels/${id}/publications`, body);
+        return sendCall(res, { method: "POST", path: `/api/v1/channels/${id}/publications`, body }, r);
+      }
+    }
+
     // 5b) Comentarios de una cuenta
     const cc = url.pathname.match(/^\/api\/channels\/(\d+)\/comments$/);
     if (cc && req.method === "GET") {

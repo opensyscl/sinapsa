@@ -53,6 +53,8 @@ class InstagramLoginService
             && in_array('instagram_manage_comments', $granted, true);
         $hasInsights = InstagramBusinessLoginService::insightsEnabled()
             && in_array('instagram_manage_insights', $granted, true);
+        $hasPublish = InstagramBusinessLoginService::publishEnabled()
+            && in_array('instagram_content_publish', $granted, true);
 
         $resp = $this->graph->withAccessToken($userToken)->get('/me/accounts', [
             'fields' => 'id,name,access_token,instagram_business_account{id,username,name}',
@@ -105,6 +107,7 @@ class InstagramLoginService
                         'permissions' => $granted,
                         'comments_enabled' => $hasComments,
                         'insights_enabled' => $hasInsights,
+                        'publish_enabled' => $hasPublish,
                     ],
                 ],
             );

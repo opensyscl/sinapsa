@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\PublicIntegrationController;
 use App\Http\Controllers\Api\V1\PublicCommentController;
+use App\Http\Controllers\Api\V1\PublicMentionController;
 use App\Http\Controllers\Api\V1\PublicReactionController;
 use App\Http\Controllers\Api\V1\PublicMessageController;
 use App\Http\Controllers\Api\V1\TemplateController;
@@ -204,6 +205,11 @@ Route::middleware(['auth:api-token', 'log.api', 'idempotency'])->prefix('v1')->n
     Route::get('reactions', [PublicReactionController::class, 'index'])
         ->middleware('scope:reactions:read')
         ->name('reactions.index');
+
+    // Menciones: @cuenta en publicaciones, comentarios o historias de otras personas
+    Route::get('mentions', [PublicMentionController::class, 'index'])
+        ->middleware('scope:mentions:read')
+        ->name('mentions.index');
 });
 
 // Connect Session — el cliente SaaS (sk_) o el dashboard (Sanctum) inician el flujo de conexión

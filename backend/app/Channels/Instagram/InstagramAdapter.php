@@ -153,6 +153,48 @@ class InstagramAdapter implements ChannelAdapter
         return $this->failure($response);
     }
 
+    /**
+     * Texto, autor y enlace de una mención. Meta solo manda los ids y no siempre deja leer
+     * publicaciones ajenas: lo que no se pueda leer queda en null. Nunca lanza.
+     *
+     * @return array{author_username: ?string, text: ?string, permalink: ?string, media_url: ?string}
+     */
+    public function mentionDetails(Channel $channel, string $mediaId, ?string $commentId): array
+    {
+        $out = ['author_username' => null, 'text' => null, 'permalink' => null, 'media_url' => null];
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return $out;
+        }
+        $http = $this->graphFor($channel)->withAccessToken($token);
+
+        try {
+            if ($commentId) {
+                $c = $http->get("/{$commentId}", ['fields' => 'text,username']);
+                if ($c->successful()) {
+                    $out['text'] = data_get($c->json(), 'text');
+                    $out['author_username'] = data_get($c->json(), 'username');
+                }
+            }
+            $m = $http->get("/{$mediaId}", ['fields' => 'caption,username,permalink,media_url,thumbnail_url']);
+            if ($m->successful()) {
+                $out['permalink'] = data_get($m->json(), 'permalink');
+                $out['media_url'] = data_get($m->json(), 'thumbnail_url') ?? data_get($m->json(), 'media_url');
+                if (! $commentId) {
+                    $out['text'] = data_get($m->json(), 'caption');
+                    $out['author_username'] = data_get($m->json(), 'username');
+                }
+            }
+            if (! $m->successful() || ($commentId && $out['text'] === null)) {
+                Log::info('meta.instagram.mention_details_partial', ['channel_id' => $channel->id, 'media_id' => $mediaId, 'comment_id' => $commentId, 'media_status' => $m->status()]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('meta.instagram.mention_details_failed', ['channel_id' => $channel->id, 'error' => $e->getMessage()]);
+        }
+
+        return $out;
+    }
+
     public const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,comments_count,like_count';
 
     /**

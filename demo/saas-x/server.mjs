@@ -179,6 +179,16 @@ createServer(async (req, res) => {
       return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
     }
 
+    // 5d) Menciones de una cuenta
+    const mn = url.pathname.match(/^\/api\/channels\/(\d+)\/mentions$/);
+    if (mn && req.method === "GET") {
+      const id = mn[1];
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+      const path = `/mentions?channel_id=${id}&limit=100`;
+      const r = await sinapsa("GET", path);
+      return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
+    }
+
     // 5b) Comentarios de una cuenta
     const cc = url.pathname.match(/^\/api\/channels\/(\d+)\/comments$/);
     if (cc && req.method === "GET") {

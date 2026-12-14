@@ -6,6 +6,7 @@ use App\Channels\DTO\InboundParseResult;
 use App\Channels\DTO\NormalizedComment;
 use App\Channels\DTO\NormalizedContact;
 use App\Channels\DTO\NormalizedMedia;
+use App\Channels\DTO\NormalizedMention;
 use App\Channels\DTO\NormalizedMessage;
 use App\Channels\DTO\NormalizedReaction;
 use App\Channels\Enums\ChannelType;
@@ -28,6 +29,8 @@ use Carbon\Carbon;
  *   payload.entry[].messaging[].postback     → quick reply / icebreaker
  *   payload.entry[].changes[] field=comments|live_comments → comentario en una publicación:
  *     value.id, value.text, value.from{id,username}, value.media{id,media_product_type}, value.parent_id
+ *   payload.entry[].changes[] field=mentions → @mención en una publicación o comentario ajeno:
+ *     value.media_id, value.comment_id (solo si fue en un comentario)
  *
  * Diferencias importantes con WA Cloud:
  *  - El "external_thread_id" es el IGSID del contacto (no hay phone).
@@ -43,6 +46,7 @@ class InstagramInboundParser
         $statuses = [];
         $reactions = [];
         $comments = [];
+        $mentions = [];
         $channelExternalId = null;
 
         foreach ($payload['entry'] ?? [] as $entry) {
@@ -54,6 +58,15 @@ class InstagramInboundParser
                     if ($comment) {
                         $comments[] = $comment;
                     }
+                }
+                if (($change['field'] ?? null) === 'mentions' && ($mediaId = data_get($change, 'value.media_id'))) {
+                    $commentId = data_get($change, 'value.comment_id');
+                    $mentions[] = new NormalizedMention(
+                        media_id: (string) $mediaId,
+                        comment_id: $commentId !== null ? (string) $commentId : null,
+                        timestamp: $this->parseTimestamp($entry['time'] ?? null),
+                        raw: (array) ($change['value'] ?? []),
+                    );
                 }
             }
 
@@ -90,6 +103,7 @@ class InstagramInboundParser
             statuses: $statuses,
             reactions: $reactions,
             comments: $comments,
+            mentions: $mentions,
         );
     }
 
@@ -179,8 +193,10 @@ class InstagramInboundParser
         if (! $ts) {
             return now()->toIso8601String();
         }
-        // Meta Messenger / IG mandan timestamp en MILISEGUNDOS unix
-        return Carbon::createFromTimestampMs((int) $ts)->toIso8601String();
+        // Meta manda milisegundos en messaging[] y a veces segundos en entry.time de changes[]
+        $ts = (int) $ts;
+
+        return ($ts < 100_000_000_000 ? Carbon::createFromTimestamp($ts) : Carbon::createFromTimestampMs($ts))->toIso8601String();
     }
     /** messaging[].reaction → reacción o quitar la reacción. Null si falta el mid. */
     protected function parseReaction(array $event, string $accountId): ?NormalizedReaction

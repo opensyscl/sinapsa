@@ -41,7 +41,7 @@ Hay dos tramos. Tu usuario le da permisos a **Sinapsa** en la ventana de Instagr
 |---|---|---|
 | `instagram_business_basic` | Ver el usuario, el nombre, la foto y el tipo de cuenta. | En uso |
 | `instagram_business_manage_messages` | Leer y responder los mensajes directos. | En uso |
-| `instagram_business_manage_comments` | Leer, responder, ocultar y borrar comentarios. | En uso cuando Sinapsa tiene los comentarios activos (ver sección 7) |
+| `instagram_business_manage_comments` | Leer, responder, ocultar y borrar comentarios, y saber cuando etiquetan a la cuenta. | En uso cuando Sinapsa tiene los comentarios activos (ver secciones 7 y 10) |
 | `instagram_business_manage_insights` | Leer métricas: alcance, vistas, interacciones y seguidores. | En uso cuando Sinapsa tiene las métricas activas (ver sección 8) |
 
 **Con "Continuar con Facebook"**
@@ -272,7 +272,7 @@ También ves `reactions` en `GET /api/v1/messages`. Casos:
 | `type` | Qué es |
 |---|---|
 | `text` | Texto. Viene en `body`. |
-| `image` | Foto. También llegan como `image` las respuestas y menciones en historias, las publicaciones compartidas y los reels; el enlace viene en `media_url`. |
+| `image` | Foto. También llegan como `image` las respuestas y menciones en historias (las menciones además traen `mention.received`, sección 10), las publicaciones compartidas y los reels; el enlace viene en `media_url`. |
 | `video`, `audio` | Video o nota de voz, en `media_url`. |
 | `document` | Archivo, en `media_url`. |
 | `unknown` | Algo que no reconocemos. Muéstralo como "mensaje no soportado". |
@@ -671,7 +671,60 @@ Para recibirlo, suscribe tu webhook a `media.reactions_updated` o a `media.*`.
 | La cuenta está en `error` o desconectada | No se revisa. |
 | Falta el scope | `403` con `missing_scope`. |
 
-## 10. Errores
+## 10. Menciones
+
+Te llega `mention.received` cuando alguien etiqueta a la cuenta (@cuenta) en algo que no es suyo:
+
+| `kind` | Dónde la etiquetaron | Qué trae |
+|---|---|---|
+| `caption` | En el texto de una publicación de otra persona | `media_id` y, si Instagram lo deja leer, `text`, `author`, `permalink` y `media_url`. |
+| `comment` | En un comentario, en una publicación de otra persona | `media_id`, `comment_id` y, si Instagram lo deja leer, `text` y `author`. |
+| `story` | En una historia | `message_id`, `contact_id` y `media_url` (el enlace de la historia, vence en 24 horas). |
+
+Si la etiquetan en una publicación de la propia cuenta, no es una mención: llega como comentario (`comment.received`, sección 7).
+
+Usa el mismo permiso que los comentarios: si la cuenta tiene `comments_enabled`, ya escucha menciones. Suscribe tu webhook a `mention.received` o a `mention.*`.
+
+```json
+{
+  "id": "evt_01JF...",
+  "type": "mention.received",
+  "workspace_id": 1,
+  "occurred_at": "2026-12-14T10:02:11+00:00",
+  "data": {
+    "channel": { "id": 12, "type": "instagram", "display_name": "Instagram @tienda" },
+    "mention": {
+      "id": 7, "object": "mention", "channel_id": 12, "kind": "comment",
+      "media_id": "18050000000000001", "comment_id": "17900000000000001",
+      "message_id": null, "contact_id": null,
+      "author": { "username": "ana" },
+      "text": "Miren esto @tienda",
+      "permalink": "https://www.instagram.com/p/ABC123/",
+      "media_url": "https://scontent.cdninstagram.com/...",
+      "mentioned_at": "2026-12-14T10:02:10+00:00"
+    }
+  }
+}
+```
+
+**Historial por API**
+
+`GET /api/v1/mentions` (scope `mentions:read`), de la más nueva a la más vieja. Filtros: `kind` (`caption`, `comment` o `story`), `channel_id`, `limit` (1 a 200) y `cursor` (`meta.next_cursor`).
+
+**Todos los casos**
+
+| Caso | Qué pasa |
+|---|---|
+| La etiquetan en una publicación o comentario ajeno | `mention.received` al instante. |
+| Instagram no deja leer el texto o el autor | Llega igual, con esos campos en `null`. Los ids siempre vienen. |
+| La etiquetan en una historia | `message.received` (el mensaje del chat) y además `mention.received` con `kind: "story"`. |
+| Meta repite el aviso | No te llega dos veces. |
+| La etiquetan en una publicación propia | No es mención: llega `comment.received`. |
+| La cuenta que etiqueta es privada | Instagram no avisa. |
+| La cuenta no aceptó el permiso de comentarios | No llegan menciones de publicaciones ni comentarios; las de historias sí, porque llegan como mensaje. |
+| Falta el scope | `403` con `missing_scope`. |
+
+## 11. Errores
 
 Todos los errores tienen la misma forma:
 
@@ -689,7 +742,7 @@ Todos los errores tienen la misma forma:
 
 **Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
 
-## 11. Todos los casos
+## 12. Todos los casos
 
 **Al conectar**
 
@@ -719,6 +772,7 @@ Todos los errores tienen la misma forma:
 | Te escriben | `message.received`. |
 | Reaccionan a un mensaje | `message.reaction` (ver sección 5). |
 | Cambian los me gusta o comentarios de una publicación | `media.reactions_updated`, hasta 10 minutos después (ver sección 9). |
+| Etiquetan a la cuenta | `mention.received` (ver sección 10). |
 | Respondes dentro de 24 horas | `202` y luego `message.sent` (o `message.failed`). |
 | Respondes pasadas 24 horas | `400` con `outside_24h_window`; no se envía. |
 | Mandas un tipo que Instagram no acepta (audio, documento, plantilla…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image` o `video`. |
@@ -729,7 +783,7 @@ Todos los errores tienen la misma forma:
 | Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
 | Tu webhook falla o tarda más de 10 segundos | Sinapsa reintenta; puedes reenviar a mano desde el panel. |
 
-## 12. Lista para salir a producción
+## 13. Lista para salir a producción
 
 - [ ] Clave `sk_live_…` solo en el backend, con los scopes justos.
 - [ ] Webhook con la firma verificada y deduplicación por `X-Sinapsa-Event-Id`.
@@ -737,7 +791,8 @@ Todos los errores tienen la misma forma:
 - [ ] Manejo de `status: "error"`: mostrar "Reconectar Instagram" y crear una sesión nueva.
 - [ ] Respuestas dentro de la ventana de 24 horas.
 - [ ] Si usas comentarios: scopes `comments:read` y `comments:write`, webhook con `comment.*` y manejo de `comments_not_enabled` (pedir reconectar).
+- [ ] Si usas menciones: scope `mentions:read` y webhook con `mention.*`. Los campos de texto y autor pueden venir en `null`.
 - [ ] Si usas reacciones de publicaciones: scope `reactions:read`, webhook con `media.*` y la idea clara de que llegan con hasta 10 minutos de atraso y sin decir quién fue.
 - [ ] Si usas métricas: scope `insights:read`, manejo de `insights_not_enabled` (pedir reconectar) y de `unavailable`.
 
-**Próximamente:** menciones. Se van a sumar como eventos nuevos sin cambiar nada de lo anterior.
+**Próximamente:** publicar contenido. Se va a sumar sin cambiar nada de lo anterior.

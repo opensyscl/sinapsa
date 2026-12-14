@@ -10,6 +10,7 @@ use App\Models\Channel;
 use App\Models\Comment;
 use App\Models\Conversation;
 use App\Models\MediaStat;
+use App\Models\Mention;
 use App\Models\Message;
 use App\Models\WaTemplate;
 use App\Models\Workspace;
@@ -97,6 +98,23 @@ class EventPayloadBuilder
         $payload['data']['reaction'] = $reaction;
 
         return $payload;
+    }
+
+    /** Payload para `mention.received`. */
+    public function forMention(Mention $mention, Workspace $workspace): array
+    {
+        $mention->loadMissing('channel');
+
+        return [
+            'id' => self::newEventId(),
+            'type' => 'mention.received',
+            'workspace_id' => $workspace->id,
+            'occurred_at' => now()->toIso8601String(),
+            'data' => [
+                'channel' => $this->channel($mention->channel),
+                'mention' => $mention->toPublicArray(),
+            ],
+        ];
     }
 
     /**

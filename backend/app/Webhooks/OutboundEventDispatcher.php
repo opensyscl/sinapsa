@@ -5,6 +5,7 @@ namespace App\Webhooks;
 use App\Jobs\DeliverWebhookJob;
 use App\Models\Comment;
 use App\Models\MediaStat;
+use App\Models\Mention;
 use App\Models\Message;
 use App\Models\WaTemplate;
 use App\Models\WebhookDelivery;
@@ -68,6 +69,16 @@ class OutboundEventDispatcher
             'message.reaction',
             $message->workspace_id,
             fn (Workspace $w) => $this->builder->forReaction($message, $w, $reaction),
+        );
+    }
+
+    /** `mention.received`: etiquetaron a la cuenta en una publicación, comentario o historia. */
+    public function mentionReceived(Mention $mention): void
+    {
+        $this->emit(
+            'mention.received',
+            $mention->workspace_id,
+            fn (Workspace $w) => $this->builder->forMention($mention, $w),
         );
     }
 

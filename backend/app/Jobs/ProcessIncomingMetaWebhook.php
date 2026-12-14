@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Channels\ChannelAdapterRegistry;
 use App\Channels\DTO\NormalizedComment;
 use App\Channels\DTO\NormalizedContact;
+use App\Channels\DTO\NormalizedMention;
 use App\Channels\DTO\NormalizedMessage;
 use App\Channels\DTO\NormalizedReaction;
 use App\Channels\DTO\NormalizedStatus;
@@ -19,6 +20,7 @@ use App\Models\WaTemplate;
 use App\Webhooks\OutboundEventDispatcher;
 use App\Models\Contact;
 use App\Models\Conversation;
+use App\Models\Mention;
 use App\Models\Message;
 use App\Models\ReactionEvent;
 use App\Models\WebhookInboundLog;
@@ -91,6 +93,11 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
                 }
             });
 
+            // Fuera de la transacción: pide a Instagram el texto y el autor (HTTP)
+            foreach ($result->mentions as $mention) {
+                $this->ingestMention($channel, $mention, $adapter);
+            }
+
             $log->update(['processed_at' => now()]);
         } catch (Throwable $e) {
             Log::error('meta.webhook.process_failed', [
@@ -138,6 +145,70 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
         ]);
 
         app(OutboundEventDispatcher::class)->commentEvent('comment.received', $comment, 'received');
+    }
+
+    /**
+     * Mención en una publicación o comentario ajeno. Idempotente por (canal, media, comentario).
+     * Si Instagram no deja leer el texto o el autor, se guarda y se avisa igual, con null.
+     */
+    protected function ingestMention(Channel $channel, NormalizedMention $m, $adapter): void
+    {
+        $kind = $m->comment_id ? Mention::KIND_COMMENT : Mention::KIND_CAPTION;
+        $key = "{$kind}:{$m->media_id}:" . ($m->comment_id ?? '');
+        if (Mention::withoutGlobalScopes()->where('channel_id', $channel->id)->where('dedupe_key', $key)->exists()) {
+            return;
+        }
+
+        $details = method_exists($adapter, 'mentionDetails')
+            ? $adapter->mentionDetails($channel, $m->media_id, $m->comment_id)
+            : [];
+
+        $mention = Mention::withoutGlobalScopes()->firstOrCreate(
+            ['channel_id' => $channel->id, 'dedupe_key' => $key],
+            [
+                'workspace_id' => $channel->workspace_id,
+                'kind' => $kind,
+                'media_id' => $m->media_id,
+                'comment_id' => $m->comment_id,
+                'mentioned_at' => Carbon::parse($m->timestamp),
+                'raw_payload' => $m->raw,
+            ] + array_filter($details, fn ($v) => $v !== null),
+        );
+
+        if ($mention->wasRecentlyCreated) {
+            app(OutboundEventDispatcher::class)->mentionReceived($mention);
+        }
+    }
+
+    /**
+     * Mención en una historia: Instagram la manda como mensaje directo con un adjunto
+     * `story_mention`. El mensaje sigue llegando como message.received; además se guarda
+     * la mención y se avisa con mention.received.
+     */
+    protected function ingestStoryMention(Channel $channel, Message $message, Contact $contact, NormalizedMessage $msg): void
+    {
+        $attachment = collect((array) data_get($msg->raw, 'message.attachments', []))
+            ->firstWhere('type', 'story_mention');
+        if (! $attachment || ! $msg->external_id) {
+            return;
+        }
+
+        $mention = Mention::withoutGlobalScopes()->firstOrCreate(
+            ['channel_id' => $channel->id, 'dedupe_key' => "story:{$msg->external_id}"],
+            [
+                'workspace_id' => $channel->workspace_id,
+                'kind' => Mention::KIND_STORY,
+                'message_id' => $message->id,
+                'contact_id' => $contact->id,
+                'media_url' => data_get($attachment, 'payload.url'),
+                'mentioned_at' => Carbon::parse($msg->timestamp),
+                'raw_payload' => $attachment,
+            ],
+        );
+
+        if ($mention->wasRecentlyCreated) {
+            app(OutboundEventDispatcher::class)->mentionReceived($mention);
+        }
     }
 
     /**
@@ -238,6 +309,7 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
 
         // Outbound webhooks → notifica a CRMs/integradores externos suscritos
         app(OutboundEventDispatcher::class)->messageReceived($message);
+        $this->ingestStoryMention($channel, $message, $contact, $msg);
 
         // Métrica de uso (no bloquea, solo cuenta)
         UsageMeter::bump($channel->workspace_id, UsageMeter::KIND_INBOUND, $channel->type);

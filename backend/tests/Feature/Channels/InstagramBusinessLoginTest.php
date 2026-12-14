@@ -106,7 +106,7 @@ class InstagramBusinessLoginTest extends TestCase
         $channel = Channel::withoutGlobalScopes()->where('external_id', '17841400000000001')->firstOrFail();
         $this->assertTrue($channel->config['comments_enabled']);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/me/subscribed_apps')
-            && str_contains($r->url(), 'comments'));
+            && str_contains($r->url(), 'comments') && str_contains($r->url(), 'mentions'));
     }
 
     public function test_insights_are_asked_and_saved_when_enabled(): void
@@ -184,7 +184,7 @@ class InstagramBusinessLoginTest extends TestCase
         $this->assertFalse($channel->config['comments_enabled']);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/me/subscribed_apps')
             && str_contains($r->url(), 'messages')
-            && ! str_contains($r->url(), 'comments'));
+            && ! str_contains($r->url(), 'comments') && ! str_contains($r->url(), 'mentions'));
     }
 
     public function test_callback_with_user_denied_is_cancelled(): void

@@ -533,13 +533,16 @@ POST   /api/v1/comments/{id}/private-reply  { text }   comments:write  1 por com
 POST   /api/v1/comments/{id}/hide           { hidden } comments:write
 DELETE /api/v1/comments/{id}                           comments:write
 GET    /api/v1/reactions?kind=message|media&channel_id reactions:read  historial de reacciones
+GET    /api/v1/mentions?kind=caption|comment|story     mentions:read   menciones de la cuenta
 ```
 
 Reacciones:
 - **A mensajes** (`kind=message`): llegan por webhook de Meta (`messaging[].reaction`, campo `message_reactions`). Se guardan en `messages.reactions` (una por lado: contacto y cuenta) y en `reaction_events`. Emiten `message.reaction`.
 - **A publicaciones** (`kind=media`): Meta no tiene webhook de me gusta ni dice quién fue. `instagram:poll-media` (cada 10 min, scheduler) lee `like_count` y `comments_count` de las últimas 25 publicaciones de cada canal IG conectado, compara con `media_stats` y, si cambió, guarda un `reaction_event` y emite `media.reactions_updated`. La primera vez solo guarda la base. Si Instagram falla, se salta esa vuelta sin tocar el estado del canal.
 
-Guía para integradores: `frontend/content/docs/integracion-instagram.md` (secciones 7 a 9 y todos los casos en la 11).
+Menciones: webhook `mentions` (`changes[].value {media_id, comment_id}`), se suscribe junto con `comments` porque usa el mismo permiso. Meta solo manda ids: el job pide texto y autor a Instagram fuera de la transacción y, si no puede leerlos, guarda la mención con null. Las menciones en historias llegan como DM con adjunto `story_mention`: se guarda el mensaje y además la mención. Tabla `mentions` con `dedupe_key` único por canal. `instagram:resubscribe-webhooks` vuelve a suscribir las cuentas ya conectadas cuando se suma un campo.
+
+Guía para integradores: `frontend/content/docs/integracion-instagram.md` (secciones 7 a 10 y todos los casos en la 12).
 
 ### Conversaciones / contactos
 ```
@@ -597,6 +600,7 @@ POST   /api/v1/billing/upgrade           { plan_code }
 | `contact.updated` | Update perfil |
 | `message.reaction` | Reaccionaron a un mensaje o quitaron la reacción (IG, Messenger) |
 | `comment.received` / `comment.sent` / `comment.hidden` / `comment.unhidden` / `comment.deleted` / `comment.failed` | Comentarios de Instagram |
+| `mention.received` | Etiquetaron a la cuenta en una publicación, comentario o historia ajena |
 | `media.reactions_updated` | Cambiaron los me gusta o comentarios de una publicación IG (revisión cada 10 min) |
 | `template.status_updated` | Meta aprobó/rechazó |
 | `channel.disconnected` | Token revoked / desconexión |

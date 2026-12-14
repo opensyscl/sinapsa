@@ -132,7 +132,7 @@ class InstagramBusinessLoginService
             throw new RuntimeException('Instagram no devolvió el id del perfil profesional.');
         }
 
-        $fields = self::WEBHOOK_FIELDS . ($hasComments ? ',comments' : '');
+        $fields = self::webhookFields($hasComments);
         $sub = $graph->post('/me/subscribed_apps?subscribed_fields=' . $fields);
         $this->throwIfFailed($sub, 'instagram_login.subscribe_webhooks');
 
@@ -207,5 +207,20 @@ class InstagramBusinessLoginService
         Log::warning("meta.{$context}.failed", ['status' => $resp->status(), 'error' => $err ?: $resp->json()]);
 
         throw new RuntimeException("Instagram {$context} failed [" . ($err['code'] ?? $resp->status()) . "]: {$message}");
+    }
+
+    /** Campos de webhook a suscribir. Comentarios y menciones usan el mismo permiso (instagram_business_manage_comments). */
+    public static function webhookFields(bool $hasComments): string
+    {
+        return self::WEBHOOK_FIELDS . ($hasComments ? ',comments,mentions' : '');
+    }
+
+    /** Vuelve a suscribir los webhooks de un canal ya conectado (p. ej. al sumar un campo nuevo). */
+    public function resubscribe(Channel $channel): void
+    {
+        $resp = $this->graph()->withAccessToken((string) $channel->getAccessToken())
+            ->post('/me/subscribed_apps?subscribed_fields=' . self::webhookFields(self::channelHasComments($channel)));
+        $this->throwIfFailed($resp, 'instagram_login.subscribe_webhooks');
+        $channel->forceFill(['webhook_subscribed_at' => now()])->save();
     }
 }

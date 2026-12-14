@@ -195,7 +195,8 @@
       .posts { display: grid; gap: 16px; }
       .rxlist { padding: 8px 0; }
       .rx { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px 16px; text-align: left; }
-      button.rx:hover { background: var(--raised); }
+      button.rx:hover, a.rx:hover { background: var(--raised); }
+      a.rx { color: inherit; text-decoration: none; }
       .rx .face { flex: none; width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; font-size: 22px; background: var(--active); object-fit: cover; }
       .rx .txt { flex: 1; min-width: 0; }
       .rx .txt b { font-weight: 700; }
@@ -289,8 +290,27 @@
           <button data-ig="publicaciones">Publicaciones</button>
           <button data-ig="comentarios">Comentarios</button>
           <button data-ig="reacciones">Reacciones</button>
+          <button data-ig="menciones">Menciones</button>
           <button data-ig="metricas">Métricas</button>
         </nav>
+
+        <!-- Menciones de Instagram -->
+        <section id="t-menciones" class="hidden">
+          <div class="title-row">
+            <div>
+              <h1>Menciones</h1>
+              <p class="muted" style="margin: 0" id="mn-sub"></p>
+            </div>
+          </div>
+          <div id="mn-empty" class="card empty hidden">
+            <svg width="40" height="40"><use href="#i-cam" /></svg>
+            <h2 id="mn-empty-title">Conecta tu Instagram</h2>
+            <p class="muted" id="mn-empty-text">Cuando alguien etiquete a tu cuenta en una publicación, un comentario o una historia, aparece aquí.</p>
+            <button class="btn primary" id="mn-connect">Conectar Instagram</button>
+          </div>
+          <div id="mn-error" class="note bad hidden"></div>
+          <div id="mn-list" class="card rxlist hidden"></div>
+        </section>
 
         <!-- Reacciones de Instagram -->
         <section id="t-reacciones" class="hidden">
@@ -514,7 +534,7 @@
       };
       let me = store.get();
       let tab = "agenda";
-      const IG_TABS = ["mensajes", "publicaciones", "comentarios", "reacciones", "metricas"];
+      const IG_TABS = ["mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "metricas"];
       let igTab = "mensajes"; // la última subsección de Instagram que se abrió
       let choosing = false;
       let draft = [];
@@ -586,7 +606,7 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const current = choosing || !me.wants ? "elegir" : tab;
-        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "reacciones", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
+        for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
         const inIg = IG_TABS.includes(current);
         $("ig-nav").classList.toggle("hidden", !inIg);
@@ -601,6 +621,7 @@
         if (current === "publicaciones") renderPosts();
         if (current === "metricas") renderInsights();
         if (current === "reacciones") renderReactions();
+        if (current === "menciones") renderMentions();
       }
       document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab === "instagram" ? igTab : b.dataset.tab; if (me.wants) choosing = false; show(); }));
       document.querySelectorAll("#ig-nav button").forEach((b) => (b.onclick = () => { tab = b.dataset.ig; if (tab === "publicaciones") openPost = null; show(); }));
@@ -705,6 +726,7 @@
       $("pub-connect").onclick = () => connect(["instagram"]);
       $("met-connect").onclick = () => connect(["instagram"]);
       $("rx-connect").onclick = () => connect(["instagram"]);
+      $("mn-connect").onclick = () => connect(["instagram"]);
 
       // ---------- Mensajes ----------
       // Web X no recibe webhooks en esta demo: pregunta a Sinapsa cada 5 s mientras la pestaña está abierta
@@ -925,6 +947,54 @@
         openForm = r.ok ? null : openForm;
         await loadComments();
         renderCommentList();
+      }
+
+      // ---------- Menciones ----------
+      async function renderMentions() {
+        $("mn-sub").textContent = "Cargando…";
+        await loadChannels();
+        const ig = instagram();
+        const enabled = !!ig?.config?.comments_enabled;
+        $("mn-empty").classList.toggle("hidden", !!ig && enabled);
+        $("mn-list").classList.toggle("hidden", !ig || !enabled);
+        $("mn-error").classList.add("hidden");
+        if (!ig) return ($("mn-sub").textContent = "Aún no conectas tu Instagram.");
+        if (!enabled) {
+          $("mn-sub").textContent = `${ig.display_name} no tiene los comentarios activos.`;
+          $("mn-empty-title").textContent = "Vuelve a conectar tu Instagram";
+          $("mn-empty-text").textContent = "Las menciones usan el mismo permiso que los comentarios. Al reconectar, Instagram te lo vuelve a pedir.";
+          $("mn-connect").textContent = "Reconectar Instagram";
+          return;
+        }
+        $("mn-sub").textContent = `Cuando etiquetan a ${ig.display_name} en publicaciones, comentarios o historias de otras personas.`;
+        await loadMentions();
+        poll = setInterval(loadMentions, 10000);
+      }
+
+      async function loadMentions() {
+        const ig = instagram();
+        if (!ig) return;
+        const r = await api("GET", `/api/channels/${ig.id}/mentions`);
+        if (!r.ok) {
+          $("mn-error").textContent = r.data?.error?.message ?? "No se pudieron cargar las menciones.";
+          return $("mn-error").classList.remove("hidden");
+        }
+        $("mn-error").classList.add("hidden");
+        const list = r.data.data ?? [];
+        $("mn-list").innerHTML = list.length ? list.map(mentionHtml).join("") : `<p class="none muted">Nadie ha etiquetado a tu cuenta todavía.</p>`;
+      }
+
+      const MENTION_WHERE = { caption: "en una publicación", comment: "en un comentario", story: "en una historia" };
+      function mentionHtml(x) {
+        const who = x.author?.username ? "@" + esc(x.author.username) : "Alguien";
+        const face = x.media_url && x.kind !== "story"
+          ? `<img class="face" src="${esc(x.media_url)}" alt="" referrerpolicy="no-referrer" />`
+          : `<span class="face">@</span>`;
+        const tag = x.permalink ? "a" : "div";
+        return `<${tag} class="rx" ${x.permalink ? `href="${esc(x.permalink)}" target="_blank" rel="noreferrer"` : ""}>${face}
+          <span class="txt"><b>${who}</b> te etiquetó ${MENTION_WHERE[x.kind] ?? ""}
+            <span class="muted">${esc(x.text || (x.kind === "story" ? "Mira la historia en el chat" : "Instagram no deja ver el texto"))}</span></span>
+          <span class="when small muted">${esc(dayTime(x.mentioned_at))}</span></${tag}>`;
       }
 
       // ---------- Reacciones ----------

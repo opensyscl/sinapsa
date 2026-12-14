@@ -90,10 +90,21 @@ type FormData = z.output<typeof schema>;
 useForm<FormInput, unknown, FormData>({ resolver: zodResolver(schema) });
 ```
 
-## Estado actual del proyecto
+## Estado actual del proyecto (2026-12-14)
 
-- **Fase 0 (setup)**: en marcha.
-- Repos creados: backend Laravel 13, frontend Next 16, Docker compose, fonts, theme, layout shell, /api/health, modelos Workspace/User, trait + scope multi-tenant.
-- **Próximo:** Fase 1 — auth Sanctum (register que crea workspace + trial 14d, login, /me).
+En producción: app.sinapsahq.com (panel), api.sinapsahq.com, playground.sinapsahq.com (cliente de ejemplo "Web X"). Deploy: `deploy/deploy.sh` (ver memoria del proyecto).
 
-Para detalles de fases siguientes ver [architecture.md](architecture.md) sección 20.
+**Hecho y probado en producción con @elephant.28204302:**
+- Auth del panel, workspaces, claves de API con scopes, webhooks salientes con reintentos y replay, registros de llamadas.
+- Ventana de conexión (`/connect` + SDK) para Instagram (inicio de sesión de Instagram y de Facebook), WhatsApp, Messenger y Google Calendar.
+- Instagram: DMs (recibir y responder texto, imagen y video), comentarios (responder, por privado, ocultar, borrar), publicaciones, métricas, reacciones a mensajes, me gusta de publicaciones (sondeo cada 10 min) y menciones.
+- Panel oscuro con el estilo de la ventana de conexión.
+- Guía para integradores: `frontend/content/docs/integracion-instagram.md` (se ve en /docs del panel).
+
+**Pendiente:**
+- Probar menciones con una etiqueta real (falta activar `mentions` en los webhooks de la app de Meta).
+- Instagram: publicar contenido, desconectar por API, más tipos de mensaje (audio, respuestas rápidas).
+- Revisión de Meta (App Review). Antes de publicar la app, apagar `INSTAGRAM_COMMENTS_ENABLED` e `INSTAGRAM_INSIGHTS_ENABLED` si no se aprueban esos permisos.
+- Decisiones abiertas: borrar el mensaje del bot de CamJ guardado como entrante, renombrar el workspace "Jos" a "Web X", error 500 con token vacío sin `Accept: application/json`, marcar comentario como borrado cuando Instagram dice que no existe.
+
+Para el diseño completo y las fases ver [architecture.md](architecture.md) sección 20.

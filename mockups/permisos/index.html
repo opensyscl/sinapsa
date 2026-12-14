@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Permisos · Instagram, Sinapsa y Web X</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --page: #050506;
+        --card: #0f0f11;
+        --tile: #19191c;
+        --ink: #f4f4f5;
+        --muted: #8b8b93;
+        --ok: #34d399;
+        --off: #f59e0b;
+        --ease: cubic-bezier(.2, .8, .2, 1);
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { background: var(--page); color: var(--ink); font: 400 15px/1.55 "Figtree", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      code { font: inherit; font-weight: 500; color: var(--ink); }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 64px 24px 120px; }
+
+      h1 { font-size: 34px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; }
+      .lead { color: var(--muted); margin-top: 12px; max-width: 620px; font-size: 17px; }
+
+      /* Cadena Instagram → Sinapsa → Web X */
+      .chain { display: flex; align-items: center; justify-content: center; margin: 56px 0 24px; }
+      .node { display: grid; justify-items: center; gap: 12px; width: 150px; text-align: center; animation: rise .6s var(--ease) both; }
+      .node:nth-child(3) { animation-delay: .08s; }
+      .node:nth-child(5) { animation-delay: .16s; }
+      .tile { width: 76px; height: 76px; border-radius: 22px; background: var(--tile); display: grid; place-items: center; font-size: 28px; font-weight: 600; box-shadow: 0 0 0 8px rgba(255,255,255,.025), inset 0 1px 0 rgba(255,255,255,.08), 0 14px 30px rgba(0,0,0,.55); }
+      .tile.ig { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
+      .tile img { width: 34px; filter: invert(1); }
+      .node span { color: var(--muted); }
+      .link { flex: 1; max-width: 180px; display: grid; justify-items: center; gap: 8px; margin-bottom: 34px; }
+      .link svg { width: 100%; height: 12px; }
+      .link line { stroke-width: 2; stroke-linecap: round; }
+      .link .base { stroke: rgba(255,255,255,.12); }
+      .link .flow { stroke-dasharray: 2 10; animation: flow 1.2s linear infinite; }
+      .link a { color: var(--muted); text-decoration: none; transition: color .2s; }
+      .link a:hover { color: var(--ink); }
+      .a .flow { stroke: #e1306c; }
+      .b .flow { stroke: var(--ink); }
+
+      section { margin-top: 72px; scroll-margin-top: 24px; }
+      h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+      .sub { color: var(--muted); margin-top: 6px; max-width: 640px; }
+
+      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 24px; }
+      .card { background: var(--card); border-radius: 18px; padding: 20px 22px; box-shadow: 0 0 0 1px rgba(255,255,255,.05); display: grid; gap: 6px; align-content: start; animation: rise .5s var(--ease) both; transition: transform .2s var(--ease), box-shadow .2s; }
+      .card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 16px 40px rgba(0,0,0,.5); }
+      .card p { color: var(--muted); }
+      .card .ep { margin-top: 8px; color: var(--muted); font-size: 13px; }
+      .card .ep code { font-weight: 400; color: #c4c4ca; }
+      .card .state { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px var(--ok); }
+      .dot.off { background: var(--off); box-shadow: 0 0 12px var(--off); }
+      .dot.idle { background: #52525b; box-shadow: none; }
+
+      .tabs { display: inline-flex; gap: 4px; background: var(--card); padding: 4px; border-radius: 12px; margin-top: 20px; box-shadow: 0 0 0 1px rgba(255,255,255,.05); }
+      .tabs button { font: inherit; color: var(--muted); background: none; border: 0; padding: 8px 14px; border-radius: 9px; cursor: pointer; transition: background .2s, color .2s; }
+      .tabs button.on { background: var(--tile); color: var(--ink); }
+      [data-panel][hidden] { display: none; }
+
+      .callout { margin-top: 24px; background: var(--card); border-radius: 18px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.05); }
+      .callout div { display: flex; gap: 12px; align-items: baseline; }
+      .callout div .dot { flex: none; transform: translateY(-2px); }
+      .callout p { color: var(--muted); }
+      .callout b { color: var(--ink); font-weight: 500; }
+
+      .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+      .head code { min-width: 0; overflow-wrap: anywhere; }
+      .tabs { flex-wrap: wrap; }
+      .verdict { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+      .verdict.done { color: var(--ok); }
+      .verdict.todo { color: var(--off); }
+      .checks { list-style: none; display: grid; gap: 6px; margin-top: 12px; font-size: 14px; }
+      .checks li { display: flex; gap: 10px; align-items: baseline; color: var(--muted); }
+      .checks li i { flex: none; width: 16px; text-align: center; font-style: normal; font-weight: 600; }
+      .checks li.ok { color: var(--ink); }
+      .checks li.ok i { color: var(--ok); }
+      .checks li.no i { color: var(--off); }
+      .checks li.unk i { color: var(--muted); }
+      .checks small { display: block; color: var(--muted); font-size: 13px; }
+      .summary { margin-top: 20px; color: var(--muted); }
+      .summary b { color: var(--ink); font-weight: 500; }
+
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+      @keyframes flow { to { stroke-dashoffset: -12; } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+      @media (max-width: 640px) { .node { width: 96px; } .link a { font-size: 13px; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Quién puede hacer qué</h1>
+      <p class="lead">Hay dos tramos de permisos. Instagram le da permisos a Sinapsa cuando el usuario conecta su cuenta. Sinapsa le da permisos a Web X con su clave de API. Web X nunca ve los de Instagram.</p>
+
+      <div class="chain">
+        <div class="node"><div class="tile ig"></div><strong>Instagram</strong><span>La cuenta del usuario</span></div>
+        <div class="link a">
+          <svg viewBox="0 0 180 12" preserveAspectRatio="none"><line class="base" x1="2" y1="6" x2="178" y2="6" /><line class="flow" x1="2" y1="6" x2="178" y2="6" /></svg>
+          <a href="#meta">Permisos de Meta</a>
+        </div>
+        <div class="node"><div class="tile"><img src="../../frontend/public/brand/sinapsa-simbolo-claro.svg" alt="" /></div><strong>Sinapsa</strong><span>Guarda el token</span></div>
+        <div class="link b">
+          <svg viewBox="0 0 180 12" preserveAspectRatio="none"><line class="base" x1="2" y1="6" x2="178" y2="6" /><line class="flow" x1="2" y1="6" x2="178" y2="6" /></svg>
+          <a href="#api">Clave de API</a>
+        </div>
+        <div class="node"><div class="tile">X</div><strong>Web X</strong><span>La app del cliente</span></div>
+      </div>
+
+      <!-- Tramo 1 -->
+      <section id="meta">
+        <h2>Redes → Sinapsa</h2>
+        <p class="sub">Lo que el usuario acepta al conectar cada red. Sinapsa guarda el token; tu app nunca lo ve.</p>
+
+        <p class="summary" id="summary"></p>
+
+        <div class="tabs" id="tabs"></div>
+
+        <div id="panels"></div>
+
+        <div class="callout">
+          <div><span class="dot off"></span><p><b>Lo que aprendimos en Wasin.</b> Pedir <code>instagram_business_manage_comments</code> antes de que Meta lo apruebe hace fallar el alta de cuentas nuevas para todo el mundo. Allá lo prende una variable (<code>META_COMMENTS_ENABLED</code>), y Sinapsa ahora igual: <code>INSTAGRAM_COMMENTS_ENABLED</code>.</p></div>
+          <div><span class="dot off"></span><p><b>Las cuentas ya conectadas no reciben permisos nuevos solas:</b> tienen que volver a conectar.</p></div>
+          <div><span class="dot off"></span><p><b><code>pages_read_engagement</code> sin aprobar</b> hace que Meta conteste "Invalid Scopes" en el login de Facebook.</p></div>
+          <div><span class="dot idle"></span><p><b>La verificación del negocio</b> en Meta Business Suite va aparte: sin ella Meta no da acceso avanzado a ningún permiso.</p></div>
+          <div><span class="dot idle"></span><p><b>Las aprobaciones de Wasin no sirven para Sinapsa.</b> Son por app, y Sinapsa (978978551177929) tiene que pasar su propia revisión.</p></div>
+        </div>
+      </section>
+
+      <!-- Tramo 2 -->
+      <section id="api">
+        <h2>Sinapsa → Web X</h2>
+        <p class="sub">Lo que Web X puede pedirle a Sinapsa con su clave <code>sk_live_…</code>. Los mensajes nuevos le llegan aparte, por su webhook, sin depender de la clave.</p>
+
+        <div class="cards">
+          <div class="card"><code>channels:write</code><p>Abrir la ventana para conectar una cuenta.</p><p class="ep"><code>POST /api/v1/connect-sessions</code></p></div>
+          <div class="card"><code>channels:read</code><p>Ver las cuentas conectadas y su estado.</p><p class="ep"><code>GET /api/v1/channels</code></p></div>
+          <div class="card"><code>messages:read</code><p>Leer los mensajes y el historial.</p><p class="ep"><code>GET /api/v1/messages</code></p></div>
+          <div class="card"><code>messages:write</code><p>Responder.</p><p class="ep"><code>POST /api/v1/messages</code></p></div>
+          <div class="card"><code>integrations:read · write</code><p>Ver y conectar Google Calendar.</p><p class="ep"><code>/api/v1/integrations</code></p></div>
+          <div class="card"><code>calendar:read · write</code><p>Ver disponibilidad y crear eventos.</p><p class="ep"><code>/api/v1/integrations/{id}/calendar/…</code></p></div>
+        </div>
+      </section>
+
+      <!-- Estado de la clave -->
+      <section id="clave">
+        <h2>La clave de Web X hoy</h2>
+        <p class="sub">Clave "test" del workspace "Jos", la que usa playground.sinapsahq.com.</p>
+
+        <div class="callout">
+          <div><span class="dot"></span><p><b>Tiene <code>*</code></b>, así que puede hacer todo lo de arriba, aunque no tenga <code>channels:write</code> escrito aparte.</p></div>
+          <div><span class="dot idle"></span><p><b><code>contacts</code>, <code>conversations</code>, <code>templates</code> y <code>webhooks</code></b> no hacen nada hoy: ninguna ruta de la API los revisa. Esas funciones solo se usan desde el panel.</p></div>
+          <div><span class="dot off"></span><p><b>Para una clave de cliente real</b> bastan <code>channels:write</code>, <code>channels:read</code>, <code>messages:read</code> y <code>messages:write</code>, sin <code>*</code>.</p></div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      // Estado de cada permiso. Para marcar uno como listo, cambia sus pasos a "ok".
+      // ok = hecho · no = falta · unk = sin verificar
+      const STEPS = ["Se pide al conectar", "Funciona en Sinapsa", "Documentado para clientes", "Aprobado por Meta o Google"];
+      const META_NOTE = "Hace falta publicar la app y pasar la revisión de Meta; hoy solo funciona con cuentas de prueba.";
+      const GOOGLE_NOTE = "calendar.events es un permiso sensible: hace falta la verificación de Google para salir del modo prueba.";
+      const P = (name, what, steps, notes = {}) => ({ name, what, steps, notes });
+      const fbList = (works) => [
+        ["instagram_basic", "Ver el perfil de Instagram."],
+        ["instagram_manage_messages", "Leer y responder los mensajes directos."],
+        ["instagram_manage_comments", "Leer, responder, ocultar y borrar comentarios."],
+        ["instagram_manage_insights", "Leer métricas de la cuenta y de cada publicación."],
+        ["pages_show_list", "Ver la lista de páginas de quien conecta."],
+        ["pages_manage_metadata", "Suscribir los avisos de mensajes a la página."],
+        ["pages_read_engagement", "Meta lo exige junto con los anteriores."],
+        ["business_management", "Llegar a cuentas dentro de un portafolio comercial."],
+      ].map(([name, what, w = works]) =>
+        P(name, what, ["unk", w, "ok", "no"], {
+          0: "Lo define el config_id en Meta; no está comprobado.",
+          1: w === "no" ? "Los comentarios aún no están hechos." : "No se ha probado este botón en producción.",
+          3: META_NOTE,
+        }));
+
+      const GROUPS = [
+        { key: "ig", label: "Instagram", perms: [
+          P("instagram_business_basic", "Ver el usuario, el nombre, la foto y el tipo de cuenta.", ["ok", "ok", "ok", "no"],
+            { 1: "Probado: @elephant.28204302 conectada.", 3: META_NOTE }),
+          P("instagram_business_manage_messages", "Leer y responder los mensajes directos.", ["ok", "unk", "ok", "no"],
+            { 1: "Recibir: probado en producción. Responder: todavía sin probar en producción.", 3: META_NOTE }),
+          P("instagram_business_manage_comments", "Leer, responder, ocultar y borrar comentarios.", ["ok", "ok", "ok", "no"],
+            { 0: "Solo con INSTAGRAM_COMMENTS_ENABLED=true. Apagado no se pide.", 1: "Probado en producción (13/12): llegó el comentario de @hernandezjosbert y la respuesta pública se publicó. Falta probar responder por privado, ocultar y borrar.", 2: "Sección 7 de la guía de Instagram.", 3: META_NOTE + " Ojo: en Wasin, pedirlo sin aprobar hizo fallar el alta de cuentas nuevas." }),
+          P("instagram_business_manage_insights", "Leer métricas de la cuenta: alcance, vistas, interacciones, seguidores.", ["ok", "ok", "ok", "no"],
+            { 0: "Solo con INSTAGRAM_INSIGHTS_ENABLED=true. Apagado no se pide.", 1: "Probado en producción (13/12): métricas de la cuenta de los últimos 7 días. Falta probar las de una publicación.", 2: "Sección 8 de la guía de Instagram.", 3: "En Wasin está aprobado (14/09), pero la aprobación es por app: Sinapsa tiene que pedirlo de nuevo." }),
+        ]},
+        { key: "fb", label: "Instagram con Facebook", perms: fbList("unk") },
+        { key: "wa", label: "WhatsApp", perms: [
+          P("whatsapp_business_messaging", "Enviar y recibir mensajes con el número del cliente.", ["unk", "unk", "no", "no"],
+            { 0: "Lo define el config_id de WhatsApp en Meta; no está comprobado.", 1: "El código existe (registro integrado); no lo probé en producción.", 2: "Solo está en el manual interno de Meta, no en una guía para clientes.", 3: META_NOTE }),
+          P("whatsapp_business_management", "Ver y sincronizar plantillas, el perfil y los números.", ["unk", "unk", "no", "no"],
+            { 0: "Lo define el config_id de WhatsApp en Meta; no está comprobado.", 1: "Sincronizar plantillas existe en el panel; no lo probé en producción.", 3: META_NOTE }),
+          P("business_management", "Llegar a la cuenta de WhatsApp dentro del portafolio comercial.", ["unk", "unk", "no", "no"],
+            { 0: "Lo define el config_id de WhatsApp en Meta; no está comprobado.", 3: META_NOTE }),
+        ]},
+        { key: "ms", label: "Messenger", perms: [
+          ["pages_messaging", "Enviar y recibir mensajes desde la página."],
+          ["pages_messaging_subscriptions", "Recibir los avisos de mensajes de la página."],
+          ["pages_show_list", "Ver la lista de páginas de quien conecta."],
+          ["pages_manage_metadata", "Suscribir los avisos a la página."],
+        ].map(([name, what]) => P(name, what, ["no", "unk", "no", "no"], {
+          0: "Messenger no tiene botón en la ventana de conexión; solo se conecta a mano desde el panel.",
+          1: "El código para recibir y enviar existe; no lo probé en producción.",
+          3: META_NOTE,
+        })).concat([
+          P("pages_utility_messaging", "Mandar mensajes de utilidad (avisos de pedido, citas) fuera de las 24 horas.", ["no", "no", "no", "no"],
+            { 0: "Viene de Wasin. Sinapsa no lo pide todavía.", 1: "Hay que mandar messaging_type UTILITY; no está hecho.", 3: META_NOTE }),
+        ])},
+        { key: "ads", label: "Meta Ads", perms: [
+          P("ads_read", "Leer campañas, anuncios y sus resultados.", ["no", "no", "no", "no"],
+            { 0: "Viene de Wasin, que usa una app de Meta aparte solo para anuncios.", 1: "Sinapsa no tiene nada de anuncios.", 3: "Aprobación propia de Sinapsa." }),
+          P("business_management", "Listar las cuentas publicitarias del portafolio comercial.", ["no", "no", "no", "no"],
+            { 0: "Viene de Wasin, junto con ads_read.", 3: "Aprobación propia de Sinapsa." }),
+        ]},
+        { key: "gc", label: "Google Calendar", perms: [
+          P("calendar.events", "Ver, crear y borrar eventos del calendario.", ["ok", "unk", "no", "no"],
+            { 1: "Integración hecha; hoy no lo probé en producción.", 2: "Está en la API, pero no hay guía para clientes.", 3: GOOGLE_NOTE }),
+          P("calendar.freebusy", "Ver la disponibilidad (libre u ocupado).", ["ok", "unk", "no", "unk"],
+            { 1: "Integración hecha; hoy no lo probé en producción.", 2: "Está en la API, pero no hay guía para clientes.", 3: "Se pide junto con calendar.events; sale aprobado en la misma verificación." }),
+        ]},
+      ];
+
+      const icon = { ok: "✓", no: "✕", unk: "?" };
+      const card = (p) => {
+        const missing = p.steps.filter((s) => s !== "ok").length;
+        const verdict = missing === 0
+          ? '<span class="verdict done"><span class="dot"></span>Listo</span>'
+          : `<span class="verdict todo"><span class="dot off"></span>Falta ${missing} de ${STEPS.length}</span>`;
+        const checks = STEPS.map((label, i) => {
+          const st = p.steps[i];
+          const note = p.notes?.[i] ? `<small>${p.notes[i]}</small>` : "";
+          return `<li class="${st}"><i>${icon[st]}</i><span>${label}${note}</span></li>`;
+        }).join("");
+        return `<div class="card"><div class="head"><code>${p.name}</code>${verdict}</div><p>${p.what}</p><ul class="checks">${checks}</ul></div>`;
+      };
+      document.getElementById("tabs").innerHTML = GROUPS.map((g, n) =>
+        `<button class="${n ? "" : "on"}" data-tab="${g.key}">${g.label}</button>`).join("");
+      document.getElementById("panels").innerHTML = GROUPS.map((g, n) =>
+        `<div class="cards" data-panel="${g.key}" ${n ? "hidden" : ""}>${g.perms.map(card).join("")}</div>`).join("");
+
+      const all = GROUPS.flatMap((g) => g.perms);
+      const done = all.filter((p) => p.steps.every((s) => s === "ok")).length;
+      document.getElementById("summary").innerHTML =
+        `<b>${done} de ${all.length} permisos listos.</b> Lo que falta en todos: la aprobación de Meta o Google. Después: probar en producción cada red y escribir las guías que faltan.`;
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-tab]");
+        if (!b) return;
+        document.querySelectorAll("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+        document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
+      });
+    </script>
+  </body>
+</html>

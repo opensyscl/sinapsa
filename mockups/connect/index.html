@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sinapsa Connect · mockup v4</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Hanken+Grotesk:wght@400;500;600&family=Onest:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --font: "Figtree";
+        --page: #050506;
+        --card: #0f0f11;
+        --tile: #19191c;
+        --ink: #f4f4f5;
+        --muted: #8b8b93;
+        --bad: #ef5a52;
+        --ease: cubic-bezier(.2, .8, .2, 1);
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { min-height: 100vh; background: var(--page); color: var(--ink); font: 400 15px/1.55 var(--font), system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: grid; grid-template-rows: auto 1fr; }
+      button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+
+      /* Barra de control del mockup (no es parte del diseño) */
+      .bar { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; padding: 20px; color: var(--muted); font-size: 13px; }
+      .bar div { display: flex; gap: 4px; align-items: center; }
+      .bar span { margin-right: 6px; }
+      .bar button { padding: 6px 10px; border-radius: 8px; }
+      .bar button.on { background: var(--tile); color: var(--ink); }
+
+      /* Web del cliente apagada detrás */
+      .stage { display: grid; place-items: center; padding: 24px 24px 64px; }
+
+      .modal {
+        position: relative; width: 400px; max-width: 100%; border-radius: 24px; overflow: hidden;
+        background: var(--card);
+        box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 40px 100px rgba(0,0,0,.7);
+        padding: 44px 32px 28px; text-align: center;
+        animation: enter .5s var(--ease) both;
+      }
+      @keyframes enter { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+      .modal.shake { animation: shake .45s var(--ease); }
+      @keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+      /* Puntos de color: un degradado por estado, recortado con la grilla de puntos */
+      .modal { --c1: #d6249f; --c2: #fd5949; --c3: #7a3cff; }
+      .modal[data-state="wait"] { --c1: #e1306c; --c2: #fcaf45; --c3: #833ab4; }
+      .modal[data-state="fb"] { --c1: #0866ff; --c2: #38bdf8; --c3: #4f46e5; }
+      .modal[data-state="ok"] { --c1: #22c55e; --c2: #2dd4bf; --c3: #a3e635; }
+      .modal[data-state="bad"] { --c1: #ef4444; --c2: #f97316; --c3: #e11d48; }
+      .modal::before {
+        content: ""; position: absolute; inset: 0 0 auto 0; height: 260px; pointer-events: none;
+        background:
+          radial-gradient(40% 70% at 22% 30%, var(--c1), transparent 70%),
+          radial-gradient(40% 70% at 78% 30%, var(--c2), transparent 70%),
+          radial-gradient(60% 60% at 50% 0%, var(--c3), transparent 70%),
+          rgba(255,255,255,.18);
+        -webkit-mask-image: radial-gradient(circle, #000 1px, transparent 1.4px), radial-gradient(ellipse 75% 85% at 50% 0%, #000 20%, transparent 78%);
+        -webkit-mask-size: 14px 14px, 100% 100%;
+        -webkit-mask-composite: source-in;
+                mask-image: radial-gradient(circle, #000 1px, transparent 1.4px), radial-gradient(ellipse 75% 85% at 50% 0%, #000 20%, transparent 78%);
+                mask-size: 14px 14px, 100% 100%;
+                mask-composite: intersect;
+        animation: drift 24s linear infinite, glow .8s var(--ease) both;
+      }
+      @keyframes drift { to { -webkit-mask-position: 14px 14px, 0 0; mask-position: 14px 14px, 0 0; } }
+      @keyframes glow { from { opacity: 0; } }
+      .modal[data-state="wait"]::before { animation: drift 24s linear infinite, breathe 1.6s ease-in-out infinite; }
+      @keyframes breathe { 50% { opacity: .55; } }
+
+      .close { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 10px; color: var(--muted); display: grid; place-items: center; z-index: 1; transition: background .2s, color .2s; }
+      .close:hover { background: var(--tile); color: var(--ink); }
+
+      /* Logos unidos */
+      .pair { display: flex; align-items: center; justify-content: center; margin: 8px 0 32px; }
+      .tile {
+        width: 80px; height: 80px; border-radius: 22px; background: var(--tile);
+        display: grid; place-items: center; position: relative;
+        box-shadow: 0 0 0 8px rgba(255,255,255,.025), inset 0 1px 0 rgba(255,255,255,.08), 0 14px 30px rgba(0,0,0,.55);
+        animation: tileIn .6s var(--ease) both;
+      }
+      .tile.left { animation-name: tileL; animation-delay: .08s; }
+      .tile.right { animation-name: tileR; animation-delay: .14s; }
+      @keyframes tileL { from { opacity: 0; transform: translateX(24px) scale(.9); } }
+      @keyframes tileR { from { opacity: 0; transform: translateX(-24px) scale(.9); } }
+      .tile.app { font-size: 30px; font-weight: 600; }
+      .tile.avatar { border-radius: 50%; background: linear-gradient(160deg, #2c2c31, #18181b); font-size: 28px; font-weight: 600; }
+      .tile .done { position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #0b0b0c; display: grid; place-items: center; box-shadow: 0 0 0 4px var(--card); animation: pop .5s .35s var(--ease) both; }
+      @keyframes pop { from { transform: scale(0); } 60% { transform: scale(1.15); } }
+
+      .wire { width: 76px; height: 12px; display: block; }
+      .wire line { stroke-width: 2; stroke-linecap: round; }
+      .wire .base { stroke: rgba(255,255,255,.12); }
+      .wire .flow { stroke: rgba(255,255,255,.75); stroke-dasharray: 2 10; animation: flow 1.2s linear infinite; }
+      .wire.fast .flow { animation-duration: .5s; }
+      .wire.solid .flow { stroke: var(--ink); stroke-dasharray: 76; stroke-dashoffset: 76; animation: draw .5s .1s var(--ease) forwards; }
+      .wire.bad .flow { stroke: var(--bad); animation: none; stroke-dasharray: 4 6; }
+      @keyframes flow { to { stroke-dashoffset: -12; } }
+      @keyframes draw { to { stroke-dashoffset: 0; } }
+
+      /* Contenido que cambia por estado */
+      .content > * { animation: rise .45s var(--ease) both; }
+      .content > *:nth-child(2) { animation-delay: .05s; }
+      .content > *:nth-child(3) { animation-delay: .1s; }
+      .content > *:nth-child(4) { animation-delay: .15s; }
+      @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+      h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+      .text { color: var(--muted); margin: 10px auto 0; max-width: 300px; }
+      .text b { color: var(--ink); font-weight: 500; }
+
+      /* Botones */
+      .actions { display: grid; gap: 10px; margin-top: 28px; }
+      .btn {
+        height: 46px; border-radius: 12px; font-weight: 500; font-size: 15px; letter-spacing: -0.005em;
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        transition: transform .15s var(--ease), background .2s, box-shadow .2s, filter .2s;
+      }
+      .btn:active { transform: scale(.98); }
+      .btn.primary {
+        background: linear-gradient(#ffffff, #e4e4e7); color: #09090b;
+        box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.1);
+      }
+      .btn.primary:hover { filter: brightness(1.04); box-shadow: inset 0 1px 0 #fff, 0 6px 20px rgba(255,255,255,.08), 0 0 0 1px rgba(255,255,255,.14); }
+      .btn.secondary {
+        background: var(--tile); color: var(--ink);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 0 1px rgba(255,255,255,.06);
+      }
+      .btn.secondary:hover { background: #222226; }
+      .btn.quiet { height: 40px; color: var(--muted); }
+      .btn.quiet:hover { color: var(--ink); }
+      .btn svg { flex: none; }
+
+      .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <radialGradient id="igg" cx="30%" cy="107%" r="150%">
+          <stop offset="0" stop-color="#fdf497" /><stop offset=".05" stop-color="#fdf497" /><stop offset=".45" stop-color="#fd5949" /><stop offset=".6" stop-color="#d6249f" /><stop offset=".9" stop-color="#285AEB" />
+        </radialGradient>
+      </defs>
+      <symbol id="ig" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="url(#igg)" /><rect x="11" y="11" width="26" height="26" rx="8" fill="none" stroke="#fff" stroke-width="3.2" /><circle cx="24" cy="24" r="6.2" fill="none" stroke="#fff" stroke-width="3.2" /><circle cx="31.6" cy="16.4" r="1.9" fill="#fff" /></symbol>
+      <symbol id="ig-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.3" cy="6.7" r=".6" fill="currentColor" /></symbol>
+      <symbol id="fb" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#0866FF" /><path fill="#fff" d="M26.6 38V26.9h3.7l.6-4.4h-4.3v-2.8c0-1.3.4-2.1 2.2-2.1h2.3v-3.9c-.4-.1-1.8-.2-3.3-.2-3.3 0-5.5 2-5.5 5.6v3.4H18.6v4.4h3.7V38h4.3z" /></symbol>
+      <symbol id="fb-line" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z" /></symbol>
+      <symbol id="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17" /></symbol>
+      <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+    </svg>
+
+    <div class="bar">
+      <div><span>Estado</span>
+        <button data-state="ask" class="on">Pedir acceso</button>
+        <button data-state="wait">Esperando</button>
+        <button data-state="ok">Conectado</button>
+        <button data-state="bad">Error</button>
+        <button data-state="fb">Facebook</button>
+      </div>
+      <div><span>Fuente</span>
+        <button data-font="Figtree" class="on">Figtree</button>
+        <button data-font="Hanken Grotesk">Hanken Grotesk</button>
+        <button data-font="Onest">Onest</button>
+        <button data-font="Manrope">Manrope</button>
+      </div>
+    </div>
+
+    <div class="stage"><div class="modal" id="modal"></div></div>
+
+    <script>
+      const wire = (cls = "") => `<svg class="wire ${cls}" viewBox="0 0 76 12"><line class="base" x1="2" y1="6" x2="74" y2="6"/><line class="flow" x1="2" y1="6" x2="74" y2="6"/></svg>`;
+      const close = `<button class="close" data-go="ask"><svg width="18" height="18"><use href="#x"/></svg></button>`;
+      const app = `<div class="tile app left">X</div>`;
+      const ig = `<div class="tile right"><svg width="42" height="42"><use href="#ig"/></svg></div>`;
+      const fb = `<div class="tile right"><svg width="42" height="42"><use href="#fb"/></svg></div>`;
+
+      const states = {
+        ask: () => `${close}
+          <div class="pair">${app}${wire()}${ig}</div>
+          <div class="content">
+            <h1>Conecta tu Instagram</h1>
+            <p class="text">Web X va a poder leer y responder tus mensajes directos. Nunca ve tu contraseña ni publica por ti.</p>
+            <div class="actions">
+              <button class="btn primary" data-go="wait"><svg width="18" height="18"><use href="#ig-line"/></svg>Continuar con Instagram</button>
+              <button class="btn secondary" data-go="fb"><svg width="18" height="18"><use href="#fb-line"/></svg>Continuar con Facebook</button>
+              <button class="btn quiet" data-go="ask">Ahora no</button>
+            </div>
+          </div>`,
+        wait: () => `${close}
+          <div class="pair">${app}${wire("fast")}${ig}</div>
+          <div class="content">
+            <h1>Sigue en Instagram</h1>
+            <p class="text">Entra con tu cuenta y acepta. Esta ventana se actualiza sola cuando termines.</p>
+            <div class="actions">
+              <button class="btn secondary" disabled><span class="spin"></span>Esperando a Instagram</button>
+              <button class="btn quiet" data-go="ask">Cancelar</button>
+            </div>
+          </div>`,
+        ok: () => `
+          <div class="pair">${app}${wire("solid")}<div class="tile avatar right">T<span class="done"><svg width="14" height="14"><use href="#check"/></svg></span></div></div>
+          <div class="content">
+            <h1>@tienda.valencia está conectado</h1>
+            <p class="text">Tus mensajes directos ya llegan a Web X. Puedes desconectarlo cuando quieras.</p>
+            <div class="actions">
+              <button class="btn primary" data-go="ask">Volver a Web X</button>
+            </div>
+          </div>`,
+        bad: () => `${close}
+          <div class="pair">${app}${wire("bad")}${ig}</div>
+          <div class="content">
+            <h1>Esa cuenta es personal</h1>
+            <p class="text">Hace falta una cuenta <b>profesional</b>. Cámbiala en Instagram, en Configuración y Tipo de cuenta. Es gratis.</p>
+            <div class="actions">
+              <button class="btn primary" data-go="wait">Probar de nuevo</button>
+              <button class="btn quiet" data-go="ask">Cancelar</button>
+            </div>
+          </div>`,
+        fb: () => `${close}
+          <div class="pair">${app}${wire()}${fb}</div>
+          <div class="content">
+            <h1>Conecta con Facebook</h1>
+            <p class="text">Elige la página que tiene tu Instagram unido. Web X va a poder leer y responder sus mensajes.</p>
+            <div class="actions">
+              <button class="btn primary" data-go="wait"><svg width="18" height="18"><use href="#fb-line"/></svg>Continuar con Facebook</button>
+              <button class="btn quiet" data-go="ask">Volver</button>
+            </div>
+          </div>`,
+      };
+
+      const modal = document.getElementById("modal");
+      let timer;
+      function show(name) {
+        clearTimeout(timer);
+        modal.innerHTML = states[name]();
+        modal.dataset.state = name;        modal.classList.remove("shake");
+        if (name === "bad") { void modal.offsetWidth; modal.classList.add("shake"); }
+        document.querySelectorAll("[data-state]").forEach((b) => b.classList.toggle("on", b.dataset.state === name));
+        // Simula que Instagram responde
+        if (name === "wait") timer = setTimeout(() => show("ok"), 2600);
+      }
+
+      document.addEventListener("click", (e) => {
+        const go = e.target.closest("[data-go], [data-state]");
+        if (go) show(go.dataset.go || go.dataset.state);
+        const f = e.target.closest("[data-font]");
+        if (f) {
+          document.documentElement.style.setProperty("--font", `"${f.dataset.font}"`);
+          document.querySelectorAll("[data-font]").forEach((b) => b.classList.toggle("on", b === f));
+        }
+      });
+
+      show("ask");
+    </script>
+  </body>
+</html>

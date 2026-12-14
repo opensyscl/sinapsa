@@ -50,6 +50,7 @@
 :root {
   --background: #ffffff;
   --foreground: #0b0b0c;
+  --card: #ffffff;
   --muted: #f4f4f5;
   --muted-foreground: #6b6b72;
   --border: #ececef;
@@ -73,7 +74,40 @@
   --data: #1b6c80;       /* la serie principal de cada gráfico */
 }
 
+/* Panel oscuro: mismo lenguaje que la ventana de conexión (/connect).
+   Fondo casi negro, hoja #0f0f11, superficies #19191c, botón primario blanco.
+   Se aplica con la clase .theme-panel en el layout del panel. */
+.theme-panel {
+  color-scheme: dark;
+  --background: #0f0f11;
+  --foreground: #f4f4f5;
+  --card: #141417;
+  --muted: #19191c;
+  --muted-foreground: #8b8b93;
+  --border: #1f1f23;
+  --input: #2a2a2f;
+  --ring: #f4f4f5;
+  --primary: #f4f4f5;
+  --primary-foreground: #09090b;
+  --secondary: #19191c;
+  --secondary-foreground: #f4f4f5;
+  --accent: #1c1c21;
+  --accent-foreground: #f4f4f5;
+  --positive: #4ade80;
+  --warning: #fbbf24;
+  --destructive: #ef5a52;
+  --destructive-foreground: #ffffff;
+  --frame: #050506;
+  --active: #1c1c20;
+  --rule: #18181b;
+  --data: #5fb3c9;
+  background: var(--frame);
+  color: var(--foreground);
+}
+.theme-panel ::-webkit-scrollbar-thumb { background: #2a2a2f; }
+
 @theme inline {
+  --color-card: var(--card);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);

@@ -211,7 +211,7 @@ export function Sidebar() {
       <aside className="sticky top-0 hidden h-dvh w-[228px] shrink-0 flex-col md:flex">
         <div className="px-5 pt-5 pb-4">
           <Link href="/dashboard" aria-label="Sinapsa, inicio">
-            <Logo />
+            <Logo tone="oscuro" />
           </Link>
           <p className="mt-3 truncate text-sm font-medium">{workspace ?? "—"}</p>
         </div>
@@ -234,7 +234,7 @@ export function Sidebar() {
       {open && (
         <div className="fixed inset-0 z-40 flex flex-col bg-frame md:hidden" role="dialog" aria-label="Menú">
           <div className="flex h-12 items-center justify-between px-4">
-            <Logo />
+            <Logo tone="oscuro" />
             <button
               type="button"
               aria-label="Cerrar menú"

@@ -69,7 +69,7 @@ docker compose logs -f nginx
 
 ## Convenciones frontend
 
-Ver [frontend/AGENTS.md](frontend/AGENTS.md). Resumen: Hugeicons obligatorio, Euclid obligatorio, panel con estilo "framed sheet" (cards `rounded-lg border`, marco `bg-frame`), botones primarios negros, sin gradientes.
+Ver [frontend/AGENTS.md](frontend/AGENTS.md). Resumen: Hugeicons obligatorio, Euclid obligatorio, panel oscuro como la ventana de conexión (`.theme-panel`, cards `rounded-2xl bg-card`, marco `bg-frame`), botones `rounded-xl` con primario claro, solo tokens.
 
 ## Iconos Hugeicons que NO existen (lección aprendida en rsv)
 

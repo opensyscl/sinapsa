@@ -36,7 +36,7 @@ export function Dialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
       <div
-        className="absolute inset-0 bg-foreground/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden
       />
@@ -44,7 +44,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 w-full max-w-lg rounded-3xl border border-border bg-background p-6",
+          "relative z-10 w-full max-w-lg rounded-3xl bg-background p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_40px_100px_rgba(0,0,0,0.7)]",
           className,
         )}
       >

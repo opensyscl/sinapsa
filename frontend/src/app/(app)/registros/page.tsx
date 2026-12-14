@@ -98,7 +98,7 @@ function LogsView() {
             value={connection}
             onChange={(e) => reset(setConnection)(e.target.value)}
             aria-label="Conexión"
-            className="h-8 rounded-md border border-[#d1d5db] bg-background px-2.5 text-sm"
+            className="h-8 rounded-md border border-input bg-muted px-2.5 text-sm"
           >
             <option value="">Todas las conexiones</option>
             {channels.data?.map((c) => (

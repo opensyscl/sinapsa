@@ -8,9 +8,9 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm",
+      "w-full rounded-xl border border-input bg-muted px-4 py-2.5 text-sm",
       "placeholder:text-muted-foreground/70",
-      "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1",
+      "focus:outline-none focus:ring-2 focus:ring-ring/40",
       "disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}

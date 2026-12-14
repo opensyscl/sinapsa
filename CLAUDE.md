@@ -102,7 +102,7 @@ En producción: app.sinapsahq.com (panel), api.sinapsahq.com, playground.sinapsa
 - Guía para integradores: `frontend/content/docs/integracion-instagram.md` (se ve en /docs del panel).
 
 **Pendiente:**
-- Probar menciones en pie de foto y en comentario (la de historia ya se probó en prod).
+- Menciones en pie de foto y en comentario: Meta no las avisa con la app en modo desarrollo (probado 2026-12-14). Volver a probar después de la revisión de Meta; sin scraping.
 - Instagram: publicar contenido, desconectar por API, más tipos de mensaje (audio, respuestas rápidas).
 - Revisión de Meta (App Review). Antes de publicar la app, apagar `INSTAGRAM_COMMENTS_ENABLED` e `INSTAGRAM_INSIGHTS_ENABLED` si no se aprueban esos permisos.
 - Decisiones abiertas: borrar el mensaje del bot de CamJ guardado como entrante, renombrar el workspace "Jos" a "Web X", error 500 con token vacío sin `Accept: application/json`, marcar comentario como borrado cuando Instagram dice que no existe.

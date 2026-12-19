@@ -42,10 +42,12 @@ class Message extends Model
         'sent_at', 'delivered_at', 'read_at', 'failed_at',
         'reactions',
         'quick_replies', 'quick_reply_payload',
+        'location',
     ];
 
     protected $casts = [
         'quick_replies' => 'array',
+        'location' => 'array',
         'template_payload' => 'array',
         'reactions' => 'array',
         'raw_payload' => 'array',

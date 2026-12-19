@@ -260,6 +260,7 @@ messages (id BIGSERIAL, workspace_id, conversation_id, channel_id, contact_id,
           template_name, template_payload JSONB, raw_payload JSONB,
           quick_replies JSONB,        -- salientes: [{title, payload}] (IG/Messenger, solo text)
           quick_reply_payload TEXT,   -- entrantes: payload del botón que tocó el contacto
+          location JSONB,             -- entrantes de WhatsApp: {lat, lng, name, address}
           error_code, error_message,
           sent_at, delivered_at, read_at, failed_at, created_at
 ) PARTITION BY RANGE (created_at);
@@ -522,6 +523,7 @@ POST   /api/v1/messages/{id}/read
 ```
 - Instagram y Messenger aceptan `text`, `image`, `video` y `audio` (`{type}.link` https obligatorio, si falta 422 `missing_media_link`).
 - `quick_replies`: hasta 13 `{title (≤20), payload (≤1000)}`, solo en `type: text` de Instagram o Messenger (si no, 422 `quick_replies_not_supported`). Cuando el contacto toca uno, el mensaje entrante trae `quick_reply_payload`.
+- WhatsApp entrante: las respuestas a botones y listas (`interactive.button_reply`, `list_reply`) y a botones de plantilla (`button`) se guardan como `text` con el id o payload en `quick_reply_payload`, igual que Instagram. Las reacciones no crean mensaje: actualizan `messages.reactions` y emiten `message.reaction` (emoji vacío = `unreact`). La ubicación va en `messages.location`. Tipos que no reconocemos (contactos, `unsupported`) llegan como `unknown`.
 
 Body discriminado por `type`: `text`, `template`, `image`, `interactive`, etc.
 

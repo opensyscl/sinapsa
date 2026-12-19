@@ -294,6 +294,7 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
             'media_url' => $msg->media?->url,
             'media_mime' => $msg->media?->mime_type,
             'quick_reply_payload' => $msg->quick_reply_payload,
+            'location' => $msg->location,
             'raw_payload' => $msg->raw,
         ]);
 

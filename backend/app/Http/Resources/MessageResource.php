@@ -35,6 +35,8 @@ class MessageResource extends JsonResource
             // Saliente: botones ofrecidos [{title, payload}]. Entrante: el payload que tocó el contacto.
             'quick_replies' => $this->quick_replies,
             'quick_reply_payload' => $this->quick_reply_payload,
+            // Entrante de WhatsApp: {lat, lng, name, address}
+            'location' => $this->location,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

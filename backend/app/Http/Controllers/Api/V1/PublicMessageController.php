@@ -371,6 +371,7 @@ class PublicMessageController extends Controller
             // Saliente: botones ofrecidos [{title, payload}]. Entrante: el payload que tocó el contacto.
             'quick_replies' => $m->quick_replies,
             'quick_reply_payload' => $m->quick_reply_payload,
+            'location' => $m->location,
             'created_at' => $m->created_at?->toIso8601String(),
         ];
     }

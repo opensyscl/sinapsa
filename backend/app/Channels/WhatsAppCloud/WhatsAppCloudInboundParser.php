@@ -6,6 +6,7 @@ use App\Channels\DTO\InboundParseResult;
 use App\Channels\DTO\NormalizedContact;
 use App\Channels\DTO\NormalizedMedia;
 use App\Channels\DTO\NormalizedMessage;
+use App\Channels\DTO\NormalizedReaction;
 use App\Channels\DTO\NormalizedStatus;
 use App\Channels\DTO\NormalizedTemplateUpdate;
 use App\Channels\Enums\ChannelType;
@@ -32,6 +33,7 @@ class WhatsAppCloudInboundParser
         $messages = [];
         $statuses = [];
         $templateUpdates = [];
+        $reactions = [];
         $channelExternalId = null;
 
         foreach ($payload['entry'] ?? [] as $entry) {
@@ -44,6 +46,13 @@ class WhatsAppCloudInboundParser
                     $contactsByWaId = $this->indexContacts($value['contacts'] ?? []);
 
                     foreach ($value['messages'] ?? [] as $msg) {
+                        // La reacción no es un mensaje: va a messages.reactions y emite message.reaction
+                        if (($msg['type'] ?? null) === 'reaction') {
+                            if ($reaction = $this->parseReaction($msg)) {
+                                $reactions[] = $reaction;
+                            }
+                            continue;
+                        }
                         $messages[] = $this->parseMessage($msg, $contactsByWaId);
                     }
                     foreach ($value['statuses'] ?? [] as $status) {
@@ -68,6 +77,7 @@ class WhatsAppCloudInboundParser
             messages: $messages,
             statuses: $statuses,
             template_updates: $templateUpdates,
+            reactions: $reactions,
         );
     }
 
@@ -116,9 +126,8 @@ class WhatsAppCloudInboundParser
         $body = null;
         $media = null;
         $location = null;
-        $reactionEmoji = null;
-        $reactedToExternalId = null;
         $interactivePayload = null;
+        $quickReplyPayload = null;
 
         switch ($type) {
             case MessageType::Text:
@@ -140,14 +149,21 @@ class WhatsAppCloudInboundParser
                     'address' => data_get($msg, 'location.address'),
                 ];
                 break;
-            case MessageType::Reaction:
-                $reactionEmoji = data_get($msg, 'reaction.emoji');
-                $reactedToExternalId = data_get($msg, 'reaction.message_id');
-                break;
             case MessageType::Interactive:
-                $interactivePayload = $msg['interactive'] ?? null;
-                $body = data_get($msg, 'interactive.button_reply.title')
-                    ?? data_get($msg, 'interactive.list_reply.title');
+                // Tocó un botón o una opción de lista: llega como texto con el payload,
+                // igual que las respuestas rápidas de Instagram y Messenger.
+                $interactivePayload = $msg['interactive'] ?? $msg['button'] ?? null;
+                $reply = data_get($msg, 'interactive.button_reply') ?? data_get($msg, 'interactive.list_reply');
+                if ($reply) {
+                    $type = MessageType::Text;
+                    $body = $reply['title'] ?? null;
+                    $quickReplyPayload = $reply['id'] ?? null;
+                } elseif (($msg['type'] ?? null) === 'button') {
+                    // Botón de respuesta rápida de una plantilla
+                    $type = MessageType::Text;
+                    $body = data_get($msg, 'button.text');
+                    $quickReplyPayload = data_get($msg, 'button.payload');
+                }
                 break;
             default:
                 // tipos que no soportamos todavía: contacts share, etc — guardamos raw
@@ -166,8 +182,29 @@ class WhatsAppCloudInboundParser
             media: $media,
             interactive_payload: $interactivePayload,
             location: $location,
-            reaction_emoji: $reactionEmoji,
-            reacted_to_external_id: $reactedToExternalId,
+            quick_reply_payload: $quickReplyPayload,
+            raw: $msg,
+        );
+    }
+
+    /** emoji vacío = el contacto quitó su reacción. */
+    protected function parseReaction(array $msg): ?NormalizedReaction
+    {
+        $mid = data_get($msg, 'reaction.message_id');
+        if (! $mid) {
+            return null;
+        }
+        $emoji = data_get($msg, 'reaction.emoji');
+        $action = $emoji ? 'react' : 'unreact';
+
+        return new NormalizedReaction(
+            message_external_id: (string) $mid,
+            sender_external_id: (string) ($msg['from'] ?? ''),
+            by: 'contact',
+            action: $action,
+            reaction: null,
+            emoji: $emoji ?: null,
+            timestamp: $this->parseTimestamp($msg['timestamp'] ?? null),
             raw: $msg,
         );
     }

@@ -5,19 +5,19 @@ import {
   Clock01Icon,
   FacebookIcon,
   InstagramIcon,
-  WhatsappIcon,
+  WhatsappBusinessIcon,
 } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/Badge";
 import type { Channel } from "@/lib/queries/channels";
 
 export const channelIcon = {
-  whatsapp: WhatsappIcon,
+  whatsapp: WhatsappBusinessIcon,
   instagram: InstagramIcon,
   messenger: FacebookIcon,
 } as const;
 
 export const channelTypeLabel = {
-  whatsapp: "WhatsApp",
+  whatsapp: "WhatsApp Business",
   instagram: "Instagram",
   messenger: "Messenger",
 } as const;
@@ -32,7 +32,7 @@ export const externalIdLabel = {
 const CONNECTED_VIA: Record<string, string> = {
   instagram_login: "Inicio de sesión con Instagram",
   facebook_login_for_business: "Inicio de sesión con Facebook",
-  embedded_signup: "Registro integrado de WhatsApp",
+  embedded_signup: "Registro integrado de WhatsApp Business",
   manual: "Token manual",
 };
 

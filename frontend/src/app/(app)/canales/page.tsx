@@ -6,7 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  WhatsappIcon,
+  WhatsappBusinessIcon,
   InstagramIcon,
   FacebookIcon,
   PlusSignIcon,
@@ -48,7 +48,7 @@ const NONE = "__none__";
 
 // Filtro por tipo de conexión
 const TYPE_FILTERS = [
-  { id: "whatsapp", label: "WhatsApp", icon: WhatsappIcon },
+  { id: "whatsapp", label: "WhatsApp Business", icon: WhatsappBusinessIcon },
   { id: "instagram", label: "Instagram", icon: InstagramIcon },
   { id: "messenger", label: "Messenger", icon: FacebookIcon },
   { id: "google_calendar", label: "Google Calendar", icon: Calendar03Icon },
@@ -103,7 +103,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
   const healthCheck = useChannelHealthCheck();
   const sync = useSyncTemplates();
 
-  const Icon = channelIcon[channel.type] ?? WhatsappIcon;
+  const Icon = channelIcon[channel.type] ?? WhatsappBusinessIcon;
 
   return (
     <div className="py-4">
@@ -331,7 +331,7 @@ function ChannelsView() {
         subtitle={
           isLoading
             ? "Cargando…"
-            : `${(channels.data?.length ?? 0) + (integrations.data?.length ?? 0)} cuentas conectadas por tus usuarios: WhatsApp, Instagram, Messenger y Google Calendar.`
+            : `${(channels.data?.length ?? 0) + (integrations.data?.length ?? 0)} cuentas conectadas por tus usuarios: WhatsApp Business, Instagram, Messenger y Google Calendar.`
         }
         actions={
           <Button size="sm" onClick={() => setOpen(true)}>

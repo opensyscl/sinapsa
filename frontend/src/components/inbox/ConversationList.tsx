@@ -1,7 +1,7 @@
 "use client";
 
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Search01Icon, WhatsappIcon } from "@hugeicons/core-free-icons";
+import { Search01Icon, WhatsappBusinessIcon } from "@hugeicons/core-free-icons";
 import dayjs from "dayjs";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,7 @@ export function ConversationList({
         )}
         {conversations.data?.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center px-6 py-12 text-center text-sm text-muted-foreground">
-            <HugeiconsIcon icon={WhatsappIcon} size={28} className="mb-3 opacity-50" />
+            <HugeiconsIcon icon={WhatsappBusinessIcon} size={28} className="mb-3 opacity-50" />
             <p>Sin conversaciones todavía.</p>
             <p className="text-xs mt-1">Cuando llegue un mensaje, aparecerá aquí.</p>
           </div>

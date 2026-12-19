@@ -7,7 +7,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  WhatsappIcon,
+  WhatsappBusinessIcon,
   InstagramIcon,
   FacebookIcon,
 } from "@hugeicons/core-free-icons";
@@ -30,8 +30,8 @@ import { cn } from "@/lib/utils";
 
 type ChannelKind = "whatsapp" | "instagram" | "messenger";
 
-const TABS: { kind: ChannelKind; label: string; icon: typeof WhatsappIcon }[] = [
-  { kind: "whatsapp", label: "WhatsApp", icon: WhatsappIcon },
+const TABS: { kind: ChannelKind; label: string; icon: typeof WhatsappBusinessIcon }[] = [
+  { kind: "whatsapp", label: "WhatsApp Business", icon: WhatsappBusinessIcon },
   { kind: "instagram", label: "Instagram", icon: InstagramIcon },
   { kind: "messenger", label: "Messenger", icon: FacebookIcon },
 ];
@@ -131,7 +131,7 @@ function WhatsAppForm({ onClose }: { onClose: () => void }) {
       <ConnectFormHints>
         Pega el system user access_token desde Business Manager → Configuración → Usuarios del
         sistema. Coge el <code>phone_number_id</code> y <code>WhatsApp Business Account ID</code>{" "}
-        desde la consola de WhatsApp.
+        desde la consola de WhatsApp Business.
       </ConnectFormHints>
 
       <FieldGroup label="Access token" id="wa_access_token" error={form.formState.errors.access_token?.message}>
@@ -163,7 +163,7 @@ function WhatsAppForm({ onClose }: { onClose: () => void }) {
           Cancelar
         </Button>
         <Button type="submit" disabled={connect.isPending}>
-          {connect.isPending ? "Conectando…" : "Conectar WhatsApp"}
+          {connect.isPending ? "Conectando…" : "Conectar WhatsApp Business"}
         </Button>
       </DialogFooter>
     </form>

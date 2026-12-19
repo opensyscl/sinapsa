@@ -5,7 +5,7 @@ import {
   GoogleIcon,
   InstagramIcon,
   Tick02Icon,
-  WhatsappIcon,
+  WhatsappBusinessIcon,
 } from "@hugeicons/core-free-icons";
 import styles from "./connect.module.css";
 
@@ -14,7 +14,7 @@ export type Tone = Provider | "ok" | "bad" | "muted";
 
 const PROVIDER_ICON = {
   instagram: InstagramIcon,
-  whatsapp: WhatsappIcon,
+  whatsapp: WhatsappBusinessIcon,
   facebook: Facebook01Icon,
   google: GoogleIcon,
 };

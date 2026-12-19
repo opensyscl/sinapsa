@@ -13,7 +13,7 @@ import {
   Shield01Icon,
   Tick02Icon,
   WebhookIcon,
-  WhatsappIcon,
+  WhatsappBusinessIcon,
 } from "@hugeicons/core-free-icons";
 import { Logo } from "@/components/Logo";
 import { AsciiTriangle } from "@/components/landing/AsciiTriangle";
@@ -30,7 +30,7 @@ const NAV = [
 ];
 
 const CHANNELS = [
-  { name: "WhatsApp", icon: WhatsappIcon },
+  { name: "WhatsApp Business", icon: WhatsappBusinessIcon },
   { name: "Instagram", icon: InstagramIcon },
   { name: "Messenger", icon: FacebookIcon },
   { name: "Google Calendar", icon: Calendar03Icon },
@@ -177,7 +177,7 @@ function ChatMock() {
     <div className="w-full space-y-3 rounded-3xl border border-border bg-background p-5">
       <div className="flex items-center gap-3 border-b border-border pb-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-          <HugeiconsIcon icon={WhatsappIcon} size={18} />
+          <HugeiconsIcon icon={WhatsappBusinessIcon} size={18} />
         </div>
         <div className="flex-1">
           <div className="text-sm font-medium">Camila Rojas</div>

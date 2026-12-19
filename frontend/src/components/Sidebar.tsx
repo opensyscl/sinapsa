@@ -18,7 +18,7 @@ import {
   Menu01Icon,
   PuzzleIcon,
   TestTube01Icon,
-  WhatsappIcon,
+  WhatsappBusinessIcon,
 } from "@hugeicons/core-free-icons";
 import { Logo } from "@/components/Logo";
 import { useLogout } from "@/lib/queries/auth";
@@ -32,7 +32,7 @@ const GROUPS = [
     label: "Operación",
     items: [
       { href: "/dashboard", label: "Inicio", icon: DashboardSquare01Icon },
-      { href: "/canales", label: "Conexiones", icon: WhatsappIcon },
+      { href: "/canales", label: "Conexiones", icon: WhatsappBusinessIcon },
       { href: "/integraciones", label: "Integraciones", icon: PuzzleIcon },
       { href: "/inbox", label: "Bandeja", icon: Mailbox01Icon },
       { href: "/plantillas", label: "Plantillas", icon: DocumentValidationIcon },

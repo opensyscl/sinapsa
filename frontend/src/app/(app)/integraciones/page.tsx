@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  WhatsappIcon,
+  WhatsappBusinessIcon,
   InstagramIcon,
   FacebookIcon,
   TelegramIcon,
@@ -34,7 +34,7 @@ type CatalogItem = {
   id: string;
   name: string;
   description: string;
-  icon: typeof WhatsappIcon;
+  icon: typeof WhatsappBusinessIcon;
   available: boolean;
   note?: string;
 };
@@ -43,7 +43,7 @@ const CATALOG: { category: string; items: CatalogItem[] }[] = [
   {
     category: "Mensajería",
     items: [
-      { id: "whatsapp", name: "WhatsApp", description: "WhatsApp Cloud API: mensajes, plantillas y estados.", icon: WhatsappIcon, available: true },
+      { id: "whatsapp", name: "WhatsApp Business", description: "WhatsApp Cloud API: mensajes, plantillas y estados.", icon: WhatsappBusinessIcon, available: true },
       { id: "instagram", name: "Instagram", description: "DMs de Instagram Business.", icon: InstagramIcon, available: true },
       { id: "messenger", name: "Messenger", description: "Mensajes de páginas de Facebook.", icon: FacebookIcon, available: true, note: "Conexión desde el botón pendiente" },
       { id: "telegram", name: "Telegram", description: "Bots de Telegram.", icon: TelegramIcon, available: false },

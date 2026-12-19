@@ -344,7 +344,7 @@ function ConnectInner() {
     options.push(
       kind === "instagram"
         ? { provider: "facebook", label: igLogin ? "Continuar con Facebook" : "Continuar con Instagram", onClick: () => launchEmbeddedSignup(kind), ready: metaReady(kind) }
-        : { provider: "whatsapp", label: "Continuar con WhatsApp", onClick: () => launchEmbeddedSignup(kind), ready: metaReady(kind) },
+        : { provider: "whatsapp", label: "Continuar con WhatsApp Business", onClick: () => launchEmbeddedSignup(kind), ready: metaReady(kind) },
     );
   }
   if (wantsGoogle) options.push({ provider: "google", label: "Continuar con Google", onClick: launchGoogle, ready: info.google.enabled });
@@ -353,7 +353,7 @@ function ConnectInner() {
   const what: Record<Provider, { name: string; can: string }> = {
     instagram: { name: "Instagram", can: `${app} va a poder leer y responder tus mensajes directos. Nunca ve tu contraseña ni publica por ti.` },
     facebook: { name: "Instagram", can: `Elige la página que tiene tu Instagram unido. ${app} va a poder leer y responder sus mensajes.` },
-    whatsapp: { name: "WhatsApp", can: `${app} va a poder enviar y recibir mensajes con tu número de WhatsApp Business.` },
+    whatsapp: { name: "WhatsApp Business", can: `${app} va a poder enviar y recibir mensajes con tu número de WhatsApp Business.` },
     google: { name: "Google Calendar", can: `${app} va a poder ver tu disponibilidad y gestionar eventos de tu calendario.` },
   };
   const active = provider ?? main;

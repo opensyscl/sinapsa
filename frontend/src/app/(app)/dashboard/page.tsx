@@ -17,7 +17,7 @@ import { useWebhookEndpoints } from "@/lib/queries/webhooks";
 import { ago } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
-const CHANNEL_LABEL = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger" } as const;
+const CHANNEL_LABEL = { whatsapp: "WhatsApp Business", instagram: "Instagram", messenger: "Messenger" } as const;
 const fmt = (n: number) => n.toLocaleString("es");
 
 /**
@@ -146,7 +146,7 @@ export default function DashboardPage() {
               </div>
               {connections.length === 0 ? (
                 <ul className="divide-y divide-rule">
-                  {["WhatsApp", "Instagram", "Messenger", "Google Calendar"].map((kind) => (
+                  {["WhatsApp Business", "Instagram", "Messenger", "Google Calendar"].map((kind) => (
                     <li key={kind} className="flex items-center justify-between py-2.5 text-sm">
                       <span>{kind}</span>
                       <span className="flex items-center gap-3">

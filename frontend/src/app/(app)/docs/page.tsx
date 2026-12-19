@@ -22,13 +22,13 @@ const DOCS = [
 
 export default function DocsIndexPage() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-6 py-10">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-7 px-[clamp(1rem,3vw,2rem)] pt-7 pb-16">
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
           <HugeiconsIcon icon={Book01Icon} size={14} />
           Documentación
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight">Manuales y guías</h1>
+        <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Manuales y guías</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
           Documentación operativa para configurar Sinapsa, integraciones con Meta y
           flujos de Connect-as-a-Service.

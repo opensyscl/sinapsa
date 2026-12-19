@@ -78,7 +78,7 @@ function TemplateRow({ template }: { template: WaTemplate }) {
             )}
           </div>
           {template.rejected_reason && (
-            <p className="mt-2 rounded-2xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <p className="mt-2 rounded-[10px] border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
               <strong>Rechazada:</strong> {template.rejected_reason}
             </p>
           )}
@@ -141,10 +141,10 @@ export default function TemplatesPage() {
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-10">
+    <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-7 px-[clamp(1rem,3vw,2rem)] pt-7 pb-16">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Plantillas WhatsApp</h1>
+          <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Plantillas WhatsApp</h1>
           <p className="text-sm text-muted-foreground">
             Plantillas aprobadas por Meta. Necesarias para enviar mensajes fuera de
             la ventana de 24h o marketing.
@@ -184,7 +184,7 @@ export default function TemplatesPage() {
         <select
           value={filterChannelId ?? ""}
           onChange={(e) => setFilterChannelId(e.target.value ? Number(e.target.value) : undefined)}
-          className="rounded-2xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="h-9 rounded-[10px] bg-muted px-3 text-[13px] shadow-[0_0_0_1px_rgb(255_255_255/0.1)] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <option value="">Todos los canales</option>
           {channels.data?.map((c) => (
@@ -196,7 +196,7 @@ export default function TemplatesPage() {
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
-          className="rounded-2xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="h-9 rounded-[10px] bg-muted px-3 text-[13px] shadow-[0_0_0_1px_rgb(255_255_255/0.1)] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <option value="">Todos los estados</option>
           {templates.data?.available_statuses.map((s) => (

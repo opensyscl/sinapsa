@@ -70,7 +70,7 @@ function LogsView() {
       <PageHeader title="Registros" subtitle="Cada llamada a la API y cada webhook de Meta, por conexión. Se guardan 30 días." />
 
       <div className="space-y-5">
-        <div className="flex gap-6 border-b border-border" role="tablist">
+        <div className="flex w-fit items-center gap-0.5 rounded-[12px] bg-muted p-[3px]" role="tablist">
           {(
             [
               ["requests", "Llamadas a la API"],
@@ -84,8 +84,10 @@ function LogsView() {
               aria-selected={tab === value}
               onClick={() => reset(setTab)(value)}
               className={cn(
-                "-mb-px border-b-2 pb-2.5 text-sm transition-colors",
-                tab === value ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                "inline-flex h-7 items-center rounded-[9px] px-3 text-[13px] font-medium transition-colors",
+                tab === value
+                  ? "bg-accent text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_1px_2px_rgb(0_0_0/0.4)]"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {label}
@@ -157,7 +159,7 @@ function RequestList({
   return (
     <div className="space-y-4">
       <div role="table" className="text-sm">
-        <div role="row" className="hidden grid-cols-[16px_minmax(0,1fr)_88px_80px_150px_110px] gap-4 py-2 text-xs text-muted-foreground lg:grid">
+        <div role="row" className="hidden grid-cols-[16px_minmax(0,1fr)_88px_80px_150px_110px] gap-4 px-5 py-2 text-xs font-medium text-muted-foreground lg:grid">
           <span />
           <span>Llamada</span>
           <span className="text-right">Estado</span>
@@ -165,7 +167,7 @@ function RequestList({
           <span>Origen</span>
           <span className="text-right">Fecha</span>
         </div>
-        <div className="divide-y divide-rule border-t border-border">
+        <div className="divide-y divide-rule rounded-[18px] bg-card px-5 shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
           {logs.data.data.map((l) => (
             <RequestRow key={l.id} log={l} />
           ))}
@@ -238,7 +240,7 @@ function WebhookList({ filters, onPage }: { filters: { channel_id?: number; page
 
   return (
     <>
-      <div className="divide-y divide-rule border-t border-border">
+      <div className="divide-y divide-rule rounded-[18px] bg-card px-5 shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
         {logs.data.data.map((l) => (
           <WebhookRow key={l.id} log={l} />
         ))}
@@ -281,7 +283,7 @@ function JsonBlock({ title, value }: { title: string; value: unknown }) {
   return (
     <div className="min-w-0 space-y-1.5">
       <p className="text-xs font-medium text-muted-foreground">{title}</p>
-      <pre className="max-h-80 overflow-auto rounded-lg border border-border bg-background p-4 font-mono text-xs leading-relaxed">
+      <pre className="max-h-80 overflow-auto rounded-[14px] bg-muted p-4 font-mono text-xs leading-relaxed">
         {value == null ? "—" : JSON.stringify(value, null, 2)}
       </pre>
     </div>
@@ -315,5 +317,5 @@ function Pager({ meta, onPage }: { meta: { current_page: number; last_page: numb
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">{text}</p>;
+  return <p className="rounded-[18px] bg-card px-5 py-4 shadow-[0_0_0_1px_rgb(255_255_255/0.07)] text-sm text-muted-foreground">{text}</p>;
 }

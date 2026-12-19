@@ -155,9 +155,9 @@ export default function ProbarApiPage() {
       : [];
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-10">
+    <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-7 px-[clamp(1rem,3vw,2rem)] pt-7 pb-16">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Probar API</h1>
+        <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Probar API</h1>
         <p className="text-sm text-muted-foreground">
           Prueba la API de Google Calendar contra una cuenta conectada. Las llamadas son reales.
         </p>
@@ -178,7 +178,7 @@ export default function ProbarApiPage() {
               <select
                 value={selectedId ?? ""}
                 onChange={(e) => setIntegrationId(Number(e.target.value))}
-                className="w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="h-11 w-full rounded-[12px] bg-muted px-4 text-sm shadow-[0_0_0_1px_rgb(255_255_255/0.1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 {calendars.map((i) => (
                   <option key={i.id} value={i.id}>
@@ -201,10 +201,10 @@ export default function ProbarApiPage() {
                   }}
                   aria-pressed={endpoint === e.id}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
+                    "inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium transition-colors",
                     endpoint === e.id
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border bg-background hover:bg-muted",
+                      ? "bg-accent text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_rgb(255_255_255/0.1)]"
+                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
                   )}
                 >
                   <span className="font-mono text-[10px] opacity-70">{e.method}</span>
@@ -284,7 +284,7 @@ export default function ProbarApiPage() {
                   Copiar
                 </Button>
               </div>
-              <pre className="overflow-x-auto rounded-2xl bg-muted p-4 font-mono text-xs leading-relaxed">{curl}</pre>
+              <pre className="overflow-x-auto rounded-[14px] bg-muted p-4 font-mono text-xs leading-relaxed">{curl}</pre>
             </Card>
 
             <Card className="space-y-3 p-6">
@@ -301,7 +301,7 @@ export default function ProbarApiPage() {
               </div>
 
               {listed.length > 0 && (
-                <ul className="divide-y divide-border rounded-2xl border border-border">
+                <ul className="divide-y divide-rule rounded-[18px] bg-card shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
                   {listed.map((e) => (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                       <span className="w-24 shrink-0 text-xs text-muted-foreground">{e.start ? dayjs(e.start).format("DD/MM HH:mm") : ""}</span>
@@ -323,7 +323,7 @@ export default function ProbarApiPage() {
                 </ul>
               )}
 
-              <pre className="max-h-[480px] overflow-auto rounded-2xl bg-muted p-4 font-mono text-xs leading-relaxed">
+              <pre className="max-h-[480px] overflow-auto rounded-[14px] bg-muted p-4 font-mono text-xs leading-relaxed">
                 {result ? JSON.stringify(result.data, null, 2) : "Envía una request para ver la respuesta."}
               </pre>
             </Card>

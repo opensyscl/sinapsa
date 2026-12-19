@@ -11,7 +11,7 @@ export function ContactPanel({ conversationId }: { conversationId: number | null
   const detail = useConversation(conversationId ?? undefined);
   if (!conversationId || !detail.data) {
     return (
-      <aside className="hidden h-full w-80 flex-col border-l border-border p-5 lg:flex">
+      <aside className="hidden h-full w-80 flex-col bg-muted/40 p-5 lg:flex">
         <p className="text-sm text-muted-foreground">Sin contacto seleccionado.</p>
       </aside>
     );
@@ -27,7 +27,7 @@ export function ContactPanel({ conversationId }: { conversationId: number | null
     .toUpperCase();
 
   return (
-    <aside className="hidden h-full w-80 flex-col gap-4 overflow-y-auto border-l border-border bg-background p-5 lg:flex">
+    <aside className="hidden h-full w-80 flex-col gap-4 overflow-y-auto bg-muted/40 p-5 lg:flex">
       <div className="flex flex-col items-center gap-3 pb-3 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-xl font-semibold">
           {initials}

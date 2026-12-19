@@ -2,9 +2,8 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Card de Sinapsa.
- * Forma canónica: `rounded-2xl bg-card`, sin borde: se separa de la hoja por el tono
- * (como las superficies de la ventana de conexión).
+ * Card de Sinapsa, con la forma de ui.hanami: `rounded-[18px] bg-card` y un anillo fino
+ * de sombra (no un borde) que la despega de la hoja.
  */
 export function Card({
   className,
@@ -13,7 +12,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl bg-card",
+        "rounded-[18px] bg-card shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_1px_2px_rgb(0_0_0/0.04)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.07)]",
         className,
       )}
       {...props}
@@ -25,7 +24,7 @@ export function CardHeader({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-6 pb-4", className)} {...props} />;
+  return <div className={cn("p-5 pb-3", className)} {...props} />;
 }
 
 export function CardTitle({
@@ -34,7 +33,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("text-lg font-semibold tracking-tight", className)}
+      className={cn("text-[15px] font-semibold tracking-tight", className)}
       {...props}
     />
   );
@@ -56,7 +55,7 @@ export function CardContent({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-6 pt-0", className)} {...props} />;
+  return <div className={cn("p-5 pt-0", className)} {...props} />;
 }
 
 export function CardFooter({
@@ -64,6 +63,6 @@ export function CardFooter({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("flex items-center p-6 pt-0", className)} {...props} />
+    <div className={cn("flex items-center p-5 pt-0", className)} {...props} />
   );
 }

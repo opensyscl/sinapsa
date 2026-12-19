@@ -40,7 +40,7 @@ export function MessageBubble({ message }: { message: Message }) {
       >
         <div
           className={cn(
-            "max-w-[70%] rounded-3xl border px-4 py-3 text-sm",
+            "max-w-[70%] rounded-[18px] border px-4 py-3 text-sm",
             isOutbound
               ? "border-foreground/10 bg-foreground text-background"
               : "border-border bg-muted text-foreground",
@@ -67,10 +67,10 @@ export function MessageBubble({ message }: { message: Message }) {
     >
       <div
         className={cn(
-          "max-w-[70%] rounded-3xl px-4 py-2 text-sm",
+          "max-w-[70%] rounded-[18px] px-4 py-2 text-sm",
           isOutbound
             ? "bg-foreground text-background"
-            : "border border-border bg-muted text-foreground",
+            : "bg-accent text-foreground",
         )}
       >
         {message.type === "image" && (

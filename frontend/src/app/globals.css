@@ -76,31 +76,31 @@
 }
 
 /* Panel oscuro: mismo lenguaje que la ventana de conexión (/connect).
-   Fondo casi negro, hoja #0f0f11, superficies #19191c, botón primario blanco.
+   Estilo ui.hanami (plantilla Backroom): marco #0e0e0e, hoja #151515, tarjetas #1c1c1c con anillo fino.
    Se aplica con la clase .theme-panel en el layout del panel. */
 .theme-panel {
   color-scheme: dark;
-  --background: #0f0f11;
+  --background: #151515;
   --foreground: #f4f4f5;
-  --card: #141417;
-  --muted: #19191c;
-  --muted-foreground: #8b8b93;
-  --border: #1f1f23;
-  --input: #2a2a2f;
+  --card: #1c1c1c;
+  --muted: #212121;
+  --muted-foreground: #8f8f8f;
+  --border: #262626;
+  --input: #2e2e2e;
   --ring: #f4f4f5;
   --primary: #f4f4f5;
   --primary-foreground: #09090b;
-  --secondary: #19191c;
+  --secondary: #232323;
   --secondary-foreground: #f4f4f5;
-  --accent: #1c1c21;
+  --accent: #262626;
   --accent-foreground: #f4f4f5;
   --positive: #4ade80;
   --warning: #fbbf24;
   --destructive: #ef5a52;
   --destructive-foreground: #ffffff;
-  --frame: #050506;
-  --active: #1c1c20;
-  --rule: #18181b;
+  --frame: #0e0e0e;
+  --active: #222222;
+  --rule: #242424;
   --data: #5fb3c9;
   background: var(--frame);
   color: var(--foreground);

@@ -15,7 +15,7 @@ export default function InboxPage() {
   useRealtimeInbox(workspaceId);
 
   return (
-    <main className="mx-auto flex h-[calc(100vh-65px)] w-full max-w-7xl flex-1 overflow-hidden border-x border-border">
+    <main className="flex h-[calc(100dvh-3.5rem)] w-full flex-1 overflow-hidden md:h-[calc(100dvh-4.5rem)]">
       <ConversationList
         selectedId={selectedId}
         onSelect={(c) => setSelectedId(c.id)}

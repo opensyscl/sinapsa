@@ -25,7 +25,7 @@ export function ConversationList({
   const conversations = useConversations({ q: q.trim() || undefined, status: "open" });
 
   return (
-    <aside className="flex h-full w-full flex-col border-r border-border md:w-80 lg:w-96">
+    <aside className="flex h-full w-full flex-col md:w-80 md:bg-muted/40 lg:w-96">
       <div className="border-b border-border p-4">
         <div className="relative">
           <HugeiconsIcon

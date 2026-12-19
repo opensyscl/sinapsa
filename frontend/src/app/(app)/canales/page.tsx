@@ -386,7 +386,7 @@ function ChannelsView() {
       )}
 
       {isEmpty && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-card px-5 py-4 shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
           <p className="text-sm text-muted-foreground">
             Aún no hay cuentas conectadas. Conecta una desde Integraciones o comparte el botón de conexión con tus usuarios.
           </p>
@@ -399,7 +399,7 @@ function ChannelsView() {
       {visibleChannels.length > 0 && (
         <section>
           <h2 className="pb-2 text-base font-medium">Mensajería</h2>
-          <div className="divide-y divide-rule border-t border-border">
+          <div className="divide-y divide-rule rounded-[18px] bg-card px-5 shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
             {visibleChannels.map((c) => <ChannelRow key={c.id} channel={c} />)}
           </div>
         </section>
@@ -408,7 +408,7 @@ function ChannelsView() {
       {visibleIntegrations.length > 0 && (
         <section>
           <h2 className="pb-2 text-base font-medium">Calendario</h2>
-          <div className="divide-y divide-rule border-t border-border">
+          <div className="divide-y divide-rule rounded-[18px] bg-card px-5 shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
             {visibleIntegrations.map((i) => <IntegrationRow key={i.id} integration={i} />)}
           </div>
         </section>

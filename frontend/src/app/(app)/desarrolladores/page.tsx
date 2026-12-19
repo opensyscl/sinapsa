@@ -61,7 +61,7 @@ function TokenRow({ token }: { token: ApiToken }) {
             {token.scopes.map((s) => (
               <code
                 key={s}
-                className="rounded-full border border-border bg-muted px-2 py-0.5 text-[11px]"
+                className="rounded-md bg-accent px-1.5 py-0.5 text-xs"
               >
                 {s}
               </code>
@@ -127,7 +127,7 @@ function WebhookRow({
             {endpoint.events.map((e) => (
               <code
                 key={e}
-                className="rounded-full border border-border bg-muted px-2 py-0.5 text-[11px]"
+                className="rounded-md bg-accent px-1.5 py-0.5 text-xs"
               >
                 {e}
               </code>
@@ -204,7 +204,7 @@ curl -X POST http://localhost:48000/api/v1/messages \\
           {copied ? "Copiado" : "Copiar"}
         </Button>
       </CardHeader>
-      <pre className="mt-3 overflow-x-auto rounded-2xl border border-border bg-muted/50 p-4 text-xs font-mono leading-relaxed">
+      <pre className="mt-3 overflow-x-auto rounded-[14px] bg-muted p-4 text-xs font-mono leading-relaxed">
         {snippet}
       </pre>
     </Card>
@@ -220,10 +220,10 @@ export default function DevelopersPage() {
   const webhooks = useWebhookEndpoints();
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-10">
+    <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-7 px-[clamp(1rem,3vw,2rem)] pt-7 pb-16">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Desarrolladores</h1>
+          <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Desarrolladores</h1>
           <p className="text-sm text-muted-foreground">
             Tokens API, webhooks salientes y documentación.{" "}
             <Link href="/docs/integracion-instagram" className="text-foreground underline underline-offset-2">
@@ -244,14 +244,14 @@ export default function DevelopersPage() {
         )}
       </div>
 
-      <div className="flex items-center gap-1 rounded-2xl border border-border bg-muted p-1 w-fit">
+      <div className="flex w-fit items-center gap-0.5 rounded-[12px] bg-muted p-[3px]">
         <button
           type="button"
           onClick={() => setTab("tokens")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-xl px-4 py-1.5 text-sm font-medium transition-colors",
+            "inline-flex h-7 items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium transition-colors",
             tab === "tokens"
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-accent text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_1px_2px_rgb(0_0_0/0.4)]"
               : "text-muted-foreground",
           )}
         >
@@ -262,9 +262,9 @@ export default function DevelopersPage() {
           type="button"
           onClick={() => setTab("webhooks")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-xl px-4 py-1.5 text-sm font-medium transition-colors",
+            "inline-flex h-7 items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium transition-colors",
             tab === "webhooks"
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-accent text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_1px_2px_rgb(0_0_0/0.4)]"
               : "text-muted-foreground",
           )}
         >
@@ -281,7 +281,7 @@ export default function DevelopersPage() {
           {tokens.data?.data.length === 0 && (
             <Card className="p-10 text-center">
               <CardHeader className="space-y-3 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] bg-accent">
                   <HugeiconsIcon icon={CodeIcon} size={22} />
                 </div>
                 <h3 className="text-lg font-semibold tracking-tight">Aún sin tokens</h3>
@@ -310,7 +310,7 @@ export default function DevelopersPage() {
           {webhooks.data?.data.length === 0 && (
             <Card className="p-10 text-center">
               <CardHeader className="space-y-3 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] bg-accent">
                   <HugeiconsIcon icon={Mailbox01Icon} size={22} />
                 </div>
                 <h3 className="text-lg font-semibold tracking-tight">Sin webhooks</h3>

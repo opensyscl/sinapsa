@@ -163,7 +163,7 @@ export default function IntegrationsPage() {
         {CATALOG.map((group) => (
           <section key={group.category}>
             <h2 className="pb-2 text-base font-medium">{group.category}</h2>
-            <div className="divide-y divide-rule border-t border-border">
+            <div className="divide-y divide-rule rounded-[18px] bg-card px-5 shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
               {[...group.items]
                 .sort((a, b) => Number(b.available) - Number(a.available))
                 .map((item) => (

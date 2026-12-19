@@ -68,11 +68,11 @@ export function Composer({
   return (
     <div className="border-t border-border bg-background px-4 py-3">
       {hint && (
-        <div className="mb-2 rounded-2xl border border-warning/20 bg-warning/5 px-3 py-2 text-xs text-warning">
+        <div className="mb-2 rounded-[10px] border border-warning/20 bg-warning/5 px-3 py-2 text-xs text-warning">
           {hint}
         </div>
       )}
-      <div className="flex items-end gap-2 rounded-3xl border border-border bg-muted/50 px-3 py-2">
+      <div className="flex items-end gap-2 rounded-[16px] bg-muted px-3 py-2 shadow-[0_0_0_1px_rgb(255_255_255/0.1)]">
         <button
           type="button"
           className="rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground"

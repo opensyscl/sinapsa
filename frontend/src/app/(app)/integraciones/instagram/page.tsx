@@ -49,14 +49,14 @@ export default function InstagramIntegrationPage() {
         </Link>
 
         <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-2xl bg-muted">
+          <div className="flex size-11 items-center justify-center rounded-[12px] bg-accent">
             <HugeiconsIcon icon={InstagramIcon} size={24} />
           </div>
           <h1 className="text-[22px] font-semibold leading-tight tracking-tight">Instagram</h1>
         </div>
       </div>
 
-      <div className="rounded-3xl border border-border bg-background p-6 md:p-8">
+      <div className="rounded-[18px] bg-card p-6 shadow-[0_0_0_1px_rgb(255_255_255/0.07)] md:p-8">
         <div className="max-w-xl space-y-2">
           <h2 className="text-balance text-lg font-semibold">Integra Instagram con Sinapsa</h2>
           <p className="text-pretty text-sm text-muted-foreground">

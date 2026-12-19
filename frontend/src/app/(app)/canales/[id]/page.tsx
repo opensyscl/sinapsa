@@ -42,7 +42,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-border px-4 py-3">
+    <div className="rounded-[14px] bg-card px-4 py-3 shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
     </div>
@@ -109,7 +109,7 @@ export default function ChannelDetailPage() {
         {back}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-muted">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-accent">
               <HugeiconsIcon icon={Icon} size={24} />
             </div>
             <div className="min-w-0">
@@ -201,7 +201,7 @@ export default function ChannelDetailPage() {
 
       {metadata && (
         <Section title="Metadatos del cliente">
-          <pre className="overflow-x-auto rounded-lg border border-border bg-muted px-4 py-3 text-xs">
+          <pre className="overflow-x-auto rounded-[14px] bg-muted px-4 py-3 text-xs">
             {JSON.stringify(metadata, null, 2)}
           </pre>
         </Section>

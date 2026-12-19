@@ -524,6 +524,7 @@ POST   /api/v1/messages/{id}/read
 - Instagram y Messenger aceptan `text`, `image`, `video` y `audio` (`{type}.link` https obligatorio, si falta 422 `missing_media_link`).
 - `quick_replies`: hasta 13 `{title (≤20), payload (≤1000)}`, solo en `type: text` de Instagram o Messenger (si no, 422 `quick_replies_not_supported`). Cuando el contacto toca uno, el mensaje entrante trae `quick_reply_payload`.
 - WhatsApp entrante: las respuestas a botones y listas (`interactive.button_reply`, `list_reply`) y a botones de plantilla (`button`) se guardan como `text` con el id o payload en `quick_reply_payload`, igual que Instagram. Las reacciones no crean mensaje: actualizan `messages.reactions` y emiten `message.reaction` (emoji vacío = `unreact`). La ubicación va en `messages.location`. Tipos que no reconocemos (contactos, `unsupported`) llegan como `unknown`.
+- Estados de WhatsApp (`statuses[]`): solo avanzan `sent → delivered → read`; uno igual o anterior se ignora y no se vuelve a avisar (Meta los manda repetidos y desordenados). `read` sin `delivered` marca también `delivered_at`. `failed` se aplica siempre con `statuses[].errors[0]` (código y título de Meta; sin errores, `send_failed`); un estado posterior que sí llegó limpia el error. Estados de mensajes que no salieron por Sinapsa se ignoran. Eventos: `message.sent`, `message.delivered`, `message.read`, `message.failed`.
 
 Body discriminado por `type`: `text`, `template`, `image`, `interactive`, etc.
 

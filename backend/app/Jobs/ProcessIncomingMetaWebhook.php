@@ -317,16 +317,28 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
         UsageMeter::bump($channel->workspace_id, UsageMeter::KIND_INBOUND, $channel->type);
     }
 
+    /** Orden de los estados: solo se avanza. failed se aplica siempre. */
+    protected const STATUS_LEVEL = ['queued' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];
+
+    /**
+     * Estado de un mensaje saliente (WhatsApp: statuses[]).
+     *
+     *  - Solo avanza: sent → delivered → read. Meta puede mandarlos desordenados o
+     *    repetidos; un estado igual o anterior al actual se ignora y no se vuelve a avisar.
+     *  - read sin delivered previo marca también delivered_at.
+     *  - failed se aplica siempre, con el código y el motivo de Meta (statuses[].errors[]).
+     *    Si después llega sent/delivered/read (reintento que salió), se limpia el error.
+     *  - Estado de un mensaje que no salió por Sinapsa (o que aún no guardó su wamid): se ignora.
+     */
     protected function ingestStatus(Channel $channel, NormalizedStatus $status): void
     {
         $message = Message::withoutGlobalScopes()
             ->where('workspace_id', $channel->workspace_id)
+            ->where('channel_id', $channel->id)
             ->where('external_id', $status->external_id)
             ->first();
 
         if (! $message) {
-            // El status puede llegar antes que confirmemos nuestro send (race).
-            // Retry ayudará — el job se reencolará y al volver el message ya existirá.
             Log::info('meta.status.unknown_external_id', [
                 'external_id' => $status->external_id,
                 'status' => $status->status,
@@ -335,21 +347,38 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
             return;
         }
 
-        $field = match ($status->status) {
-            'sent' => 'sent_at',
-            'delivered' => 'delivered_at',
-            'read' => 'read_at',
-            'failed' => 'failed_at',
-            default => null,
-        };
+        $new = $status->status;
+        $at = Carbon::parse($status->timestamp);
 
-        $update = ['status' => $status->status];
-        if ($field) {
-            $update[$field] = Carbon::parse($status->timestamp);
-        }
-        if ($status->status === 'failed') {
-            $update['error_code'] = $status->error_code;
-            $update['error_message'] = $status->error_message;
+        if ($new === 'failed') {
+            if ($message->status === 'failed' && $message->error_code === $status->error_code) {
+                return;
+            }
+            $update = [
+                'status' => 'failed',
+                'failed_at' => $at,
+                'error_code' => $status->error_code ?: 'send_failed',
+                'error_message' => $status->error_message,
+            ];
+        } else {
+            $level = self::STATUS_LEVEL[$new] ?? null;
+            if ($level === null) {
+                return;
+            }
+            $current = $message->status === 'failed' ? -1 : (self::STATUS_LEVEL[$message->status] ?? 0);
+            if ($level <= $current) {
+                return;
+            }
+            $update = ['status' => $new, "{$new}_at" => $at];
+            if ($new === 'read' && ! $message->delivered_at) {
+                $update['delivered_at'] = $at;
+            }
+            if (! $message->sent_at) {
+                $update['sent_at'] = $at;
+            }
+            if ($message->status === 'failed') {
+                $update += ['error_code' => null, 'error_message' => null, 'failed_at' => null];
+            }
         }
 
         $message->forceFill($update)->save();
@@ -357,17 +386,7 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
         // Realtime interno: el frontend actualiza el badge de status del bubble outbound
         MessageStatusUpdated::dispatch($message);
 
-        // Outbound webhooks: traduce el status Meta a evento normalizado
-        $eventType = match ($status->status) {
-            'sent' => 'message.sent',
-            'delivered' => 'message.delivered',
-            'read' => 'message.read',
-            'failed' => 'message.failed',
-            default => null,
-        };
-        if ($eventType) {
-            app(OutboundEventDispatcher::class)->messageStatus($eventType, $message);
-        }
+        app(OutboundEventDispatcher::class)->messageStatus("message.{$new}", $message);
     }
 
     /**

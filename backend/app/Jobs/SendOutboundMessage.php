@@ -52,7 +52,7 @@ class SendOutboundMessage implements ShouldQueue
         }
 
         // Si ya se envió (re-encolado por error), no duplicar
-        if ($message->status === Message::STATUS_SENT || $message->status === Message::STATUS_DELIVERED) {
+        if (in_array($message->status, [Message::STATUS_SENT, Message::STATUS_DELIVERED, Message::STATUS_READ], true)) {
             return;
         }
 

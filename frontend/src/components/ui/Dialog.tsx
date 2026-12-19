@@ -1,12 +1,26 @@
 "use client";
 
 import * as React from "react";
+import {
+  Dialog as HanamiDialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogDescription as HanamiDescription,
+  DialogTitle as HanamiTitle,
+} from "@/components/ui-hanami/dialog";
 import { cn } from "@/lib/utils";
 
-/**
- * Diálogo simple sin dependencias de Radix. Cerrado por click en backdrop o Esc.
- * Mantiene focus dentro mientras está abierto (trap simple).
- */
+/* Diálogo de Sinapsa sobre el Dialog de ui.hanami: Esc y click afuera cierran, foco atrapado
+   y la hoja se despliega con movimiento. Mantiene la API open + onClose.
+   El contenido va al top layer, fuera del layout, así que lleva su propio .theme-panel. */
+
+const widths: Record<string, string> = {
+  "max-w-lg": "32rem",
+  "max-w-xl": "36rem",
+  "max-w-2xl": "42rem",
+  "max-w-3xl": "48rem",
+};
+
 export function Dialog({
   open,
   onClose,
@@ -18,39 +32,29 @@ export function Dialog({
   children: React.ReactNode;
   className?: string;
 }) {
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
+  const widthClass = className?.split(/\s+/).find((c) => c in widths);
+  const width = widths[widthClass ?? "max-w-lg"];
+  const rest = className?.split(/\s+/).filter((c) => c !== widthClass).join(" ");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
+    <HanamiDialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogBackdrop className="bg-black/60 backdrop-blur-sm" />
+      <DialogContent
         className={cn(
-          "relative z-10 w-full max-w-lg rounded-3xl bg-background p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_40px_100px_rgba(0,0,0,0.7)]",
-          className,
+          "theme-panel rounded-3xl p-6 text-foreground",
+          "shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_40px_100px_rgba(0,0,0,0.7)]",
+          rest,
         )}
+        style={
+          {
+            background: "var(--background)",
+            "--dialog-width": width,
+          } as React.CSSProperties
+        }
       >
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </HanamiDialog>
   );
 }
 
@@ -66,7 +70,10 @@ export function DialogTitle({
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h2 className={cn("text-lg font-semibold tracking-tight", className)} {...props} />
+    <HanamiTitle
+      className={cn("text-lg font-semibold tracking-tight", className)}
+      {...props}
+    />
   );
 }
 
@@ -75,7 +82,10 @@ export function DialogDescription({
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p className={cn("text-sm text-muted-foreground", className)} {...props} />
+    <HanamiDescription
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
   );
 }
 

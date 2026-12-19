@@ -135,20 +135,20 @@ function WhatsAppForm({ onClose }: { onClose: () => void }) {
       </ConnectFormHints>
 
       <FieldGroup label="Access token" id="wa_access_token" error={form.formState.errors.access_token?.message}>
-        <Input id="wa_access_token" type="password" placeholder="EAAJ..." {...form.register("access_token")} />
+        <Input id="wa_access_token" type="password" autoComplete="new-password" placeholder="EAAJ..." {...form.register("access_token")} />
       </FieldGroup>
 
       <div className="grid gap-4 md:grid-cols-2">
         <FieldGroup label="phone_number_id" id="wa_pnid" error={form.formState.errors.phone_number_id?.message}>
-          <Input id="wa_pnid" {...form.register("phone_number_id")} />
+          <Input id="wa_pnid" autoComplete="off" {...form.register("phone_number_id")} />
         </FieldGroup>
         <FieldGroup label="waba_id" id="wa_waba" error={form.formState.errors.waba_id?.message}>
-          <Input id="wa_waba" {...form.register("waba_id")} />
+          <Input id="wa_waba" autoComplete="off" {...form.register("waba_id")} />
         </FieldGroup>
       </div>
 
       <FieldGroup label="Nombre interno (opcional)" id="wa_dn">
-        <Input id="wa_dn" placeholder="WhatsApp comercial" {...form.register("display_name")} />
+        <Input id="wa_dn" autoComplete="off" placeholder="WhatsApp comercial" {...form.register("display_name")} />
       </FieldGroup>
 
       <label className="flex items-center gap-2 text-sm">
@@ -206,20 +206,20 @@ function InstagramForm({ onClose }: { onClose: () => void }) {
       </ConnectFormHints>
 
       <FieldGroup label="Access token" id="ig_at" error={form.formState.errors.access_token?.message}>
-        <Input id="ig_at" type="password" {...form.register("access_token")} />
+        <Input id="ig_at" type="password" autoComplete="new-password" {...form.register("access_token")} />
       </FieldGroup>
 
       <div className="grid gap-4 md:grid-cols-2">
         <FieldGroup label="ig_user_id" id="ig_uid" error={form.formState.errors.ig_user_id?.message}>
-          <Input id="ig_uid" {...form.register("ig_user_id")} />
+          <Input id="ig_uid" autoComplete="off" {...form.register("ig_user_id")} />
         </FieldGroup>
         <FieldGroup label="page_id (opcional)" id="ig_pid">
-          <Input id="ig_pid" {...form.register("page_id")} />
+          <Input id="ig_pid" autoComplete="off" {...form.register("page_id")} />
         </FieldGroup>
       </div>
 
       <FieldGroup label="Nombre interno (opcional)" id="ig_dn">
-        <Input id="ig_dn" placeholder="Instagram @marca" {...form.register("display_name")} />
+        <Input id="ig_dn" autoComplete="off" placeholder="Instagram @marca" {...form.register("display_name")} />
       </FieldGroup>
 
       <DialogFooter>
@@ -270,15 +270,15 @@ function MessengerForm({ onClose }: { onClose: () => void }) {
       </ConnectFormHints>
 
       <FieldGroup label="Page Access token" id="fb_at" error={form.formState.errors.access_token?.message}>
-        <Input id="fb_at" type="password" {...form.register("access_token")} />
+        <Input id="fb_at" type="password" autoComplete="new-password" {...form.register("access_token")} />
       </FieldGroup>
 
       <FieldGroup label="page_id" id="fb_pid" error={form.formState.errors.page_id?.message}>
-        <Input id="fb_pid" {...form.register("page_id")} />
+        <Input id="fb_pid" autoComplete="off" {...form.register("page_id")} />
       </FieldGroup>
 
       <FieldGroup label="Nombre interno (opcional)" id="fb_dn">
-        <Input id="fb_dn" placeholder="Página Facebook" {...form.register("display_name")} />
+        <Input id="fb_dn" autoComplete="off" placeholder="Página Facebook" {...form.register("display_name")} />
       </FieldGroup>
 
       <DialogFooter>

@@ -255,6 +255,7 @@
           <nav class="tabs" aria-label="Secciones">
             <button data-tab="agenda">Agenda</button>
             <button data-tab="instagram">Instagram</button>
+            <button data-tab="whatsapp">WhatsApp</button>
             <button data-tab="integraciones">Integraciones</button>
           </nav>
           <div class="who">
@@ -463,8 +464,8 @@
 
           <div id="msg-empty" class="card empty hidden">
             <svg width="40" height="40"><use href="#i-cam" /></svg>
-            <h2>Conecta tu Instagram</h2>
-            <p class="muted">Los mensajes directos de tu cuenta llegan aquí y los respondes sin salir de Web X.</p>
+            <h2 id="msg-empty-title">Conecta tu Instagram</h2>
+            <p class="muted" id="msg-empty-text">Los mensajes directos de tu cuenta llegan aquí y los respondes sin salir de Web X.</p>
             <button class="btn primary" id="msg-connect">Conectar Instagram</button>
           </div>
 
@@ -477,6 +478,9 @@
                   <option value="text">Texto</option>
                   <option value="buttons">Con botones</option>
                   <option value="audio">Audio</option>
+                  <option value="image" data-wa>Foto</option>
+                  <option value="video" data-wa>Video</option>
+                  <option value="document" data-wa>Documento</option>
                 </select>
                 <input id="reply-text" required maxlength="1000" placeholder="Escribe una respuesta…" autocomplete="off" />
                 <input id="reply-buttons" class="hidden" maxlength="300" placeholder="Botones separados por coma: Sí, No, Más tarde" autocomplete="off" aria-label="Botones" />
@@ -567,7 +571,7 @@
 
       const OPTIONS = [
         { id: "google_calendar", name: "Google Calendar", text: "Tus horas ocupadas y tus citas.", ico: "cal", ready: true },
-        { id: "whatsapp", name: "WhatsApp", text: "Recordatorios de citas.", ico: "chat" },
+        { id: "whatsapp", name: "WhatsApp", text: "Mensajes de tus clientes por WhatsApp.", ico: "chat", ready: true },
         { id: "instagram", name: "Instagram", text: "Reservas por mensaje directo.", ico: "cam", ready: true },
         { id: "messenger", name: "Messenger", text: "Mensajes de tu página.", ico: "msg" },
         { id: "outlook", name: "Outlook Calendar", text: "Calendario de Microsoft.", ico: "cal" },
@@ -583,6 +587,7 @@
       let tab = "agenda";
       const IG_TABS = ["mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "publicar", "metricas"];
       let igTab = "mensajes"; // la última subsección de Instagram que se abrió
+      let msgType = "instagram"; // de qué canal es la bandeja de Mensajes
       let choosing = false;
       let draft = [];
       let integrations = [];
@@ -652,13 +657,17 @@
         $("v-app").classList.toggle("hidden", !me);
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
-        const current = choosing || !me.wants ? "elegir" : tab;
+        const picked = choosing || !me.wants ? "elegir" : tab;
+        // WhatsApp usa la misma bandeja que los mensajes de Instagram
+        if (picked === "whatsapp") msgType = "whatsapp";
+        else if (picked === "mensajes") msgType = "instagram";
+        const current = picked === "whatsapp" ? "mensajes" : picked;
         for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "publicar", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
-        const inIg = IG_TABS.includes(current);
+        const inIg = IG_TABS.includes(current) && picked !== "whatsapp";
         $("ig-nav").classList.toggle("hidden", !inIg);
         if (inIg) igTab = current;
-        document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (inIg ? "instagram" : current)));
+        document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (inIg ? "instagram" : picked)));
         document.querySelectorAll("#ig-nav button").forEach((b) => b.classList.toggle("on", b.dataset.ig === current));
         if (current === "elegir") renderOptions();
         if (current === "integraciones") renderIntegrations();
@@ -712,9 +721,11 @@
       let channels = [];
       async function loadChannels() {
         const r = await api("GET", "/api/channels");
-        channels = (r.data.data ?? []).filter((c) => c.type === "instagram" && c.status !== "disconnected");
+        channels = (r.data.data ?? []).filter((c) => ["instagram", "whatsapp"].includes(c.type) && c.status !== "disconnected");
       }
-      const instagram = () => channels[0];
+      const instagram = () => channels.find((c) => c.type === "instagram");
+      const whatsapp = () => channels.find((c) => c.type === "whatsapp");
+      const msgChannel = () => (msgType === "whatsapp" ? whatsapp() : instagram());
       const calendar = () => integrations.find((i) => i.products.includes("calendar"));
 
       async function renderIntegrations() {
@@ -734,6 +745,18 @@
               </div>
               <span class="state ${ig.status === "connected" ? "ok" : ""}">${ig.status === "connected" ? "Conectada" : "Con error: reconecta"}</span>
               ${ig.status === "connected" ? `<button class="btn ghost" data-tab-go="mensajes">Ver mensajes</button>` : `<button class="btn primary" data-connect="instagram">Reconectar</button>`}
+            </div>`;
+          }
+          const wa = id === "whatsapp" ? whatsapp() : null;
+          if (wa) {
+            return `<div class="irow">
+              ${icon(o.ico)}
+              <div class="grow">
+                <h2>${o.name}</h2>
+                <div class="small muted">${esc(wa.display_name)} · conectado el ${new Date(wa.created_at).toLocaleDateString("es")}</div>
+              </div>
+              <span class="state ${wa.status === "connected" ? "ok" : ""}">${wa.status === "connected" ? "Conectado" : "Con error: reconecta"}</span>
+              ${wa.status === "connected" ? `<button class="btn ghost" data-tab-go="whatsapp">Ver mensajes</button>` : `<button class="btn primary" data-connect="whatsapp">Reconectar</button>`}
             </div>`;
           }
           const conn = id === "google_calendar" ? calendar() : null;
@@ -765,11 +788,11 @@
       async function connect(types) {
         const r = await api("POST", "/api/connect-session", { types, name: me.name });
         if (!r.data.session_token) return alert(r.data.error?.message ?? "No se pudo iniciar la conexión");
-        const done = () => { tab = types.includes("instagram") ? (IG_TABS.includes(tab) ? tab : "mensajes") : "agenda"; show(); };
+        const done = () => { tab = types.includes("whatsapp") ? "whatsapp" : types.includes("instagram") ? (IG_TABS.includes(tab) ? tab : "mensajes") : "agenda"; show(); };
         Sinapsa.connect({ sessionToken: r.data.session_token, onSuccess: done, onCancel: () => show(), onError: (err) => { alert(err?.message ?? "Error al conectar"); show(); } });
       }
       $("agenda-connect").onclick = () => connect(["google_calendar"]);
-      $("msg-connect").onclick = () => connect(["instagram"]);
+      $("msg-connect").onclick = () => connect([msgType]);
       $("cmt-connect").onclick = () => connect(["instagram"]);
       $("pub-connect").onclick = () => connect(["instagram"]);
       $("met-connect").onclick = () => connect(["instagram"]);
@@ -786,17 +809,32 @@
       async function renderMessages() {
         $("msg-sub").textContent = "Cargando…";
         await loadChannels();
-        const ig = instagram();
+        const wa = msgType === "whatsapp";
+        const name = wa ? "WhatsApp" : "Instagram";
+        const ig = msgChannel();
+        $("msg-empty-title").textContent = `Conecta tu ${name}`;
+        $("msg-empty-text").textContent = wa
+          ? "Los mensajes de tus clientes a tu número de WhatsApp llegan aquí y los respondes sin salir de Web X."
+          : "Los mensajes directos de tu cuenta llegan aquí y los respondes sin salir de Web X.";
+        $("msg-connect").textContent = `Conectar ${name}`;
+        // WhatsApp manda foto, video y documento; los botones de WhatsApp son otro tipo de mensaje
+        document.querySelectorAll("#reply-kind option").forEach((o) => {
+          o.hidden = wa ? o.value === "buttons" : o.hasAttribute("data-wa");
+        });
+        if ($("reply-kind").selectedOptions[0]?.hidden) { $("reply-kind").value = "text"; $("reply-kind").onchange(); }
+        activeContact = null;
         $("msg-empty").classList.toggle("hidden", !!ig);
         $("msg-main").classList.toggle("hidden", !ig);
-        if (!ig) { $("msg-sub").textContent = "Aún no conectas tu Instagram."; $("msg-sync").textContent = ""; return; }
-        $("msg-sub").textContent = `Mensajes directos de ${ig.display_name}. Solo puedes responder dentro de las 24 h desde el último mensaje del cliente.`;
+        if (!ig) { $("msg-sub").textContent = `Aún no conectas tu ${name}.`; $("msg-sync").textContent = ""; return; }
+        $("msg-sub").textContent = wa
+          ? `Mensajes de ${ig.display_name}. Fuera de las 24 h desde el último mensaje del cliente, WhatsApp solo deja mandar plantillas.`
+          : `Mensajes directos de ${ig.display_name}. Solo puedes responder dentro de las 24 h desde el último mensaje del cliente.`;
         await loadMessages();
         poll = setInterval(loadMessages, 5000);
       }
 
       async function loadMessages() {
-        const ig = instagram();
+        const ig = msgChannel();
         if (!ig) return;
         const r = await api("GET", `/api/channels/${ig.id}/messages`);
         messages = (r.data.data ?? []).slice().reverse(); // de más viejo a más nuevo
@@ -805,6 +843,8 @@
       }
 
       const contactName = (m) => m.contact?.name || `Cliente #${m.contact_id}`;
+      const KIND_LABEL = { audio: "Audio", image: "Foto", video: "Video", document: "Documento", sticker: "Sticker", location: "Ubicación", unknown: "Mensaje no soportado" };
+      const kindLabel = (m) => KIND_LABEL[m.type] ?? "[adjunto]";
 
       function renderInbox() {
         // Una conversación por contacto, la más reciente arriba
@@ -816,14 +856,18 @@
         $("convs").innerHTML = convs.map((m) => `
           <button class="conv ${m.contact_id === activeContact ? "on" : ""}" data-contact="${m.contact_id}">
             <b>${esc(contactName(m))}</b>
-            <span>${m.direction === "outbound" ? "Tú: " : ""}${esc(m.body ?? (m.type === "audio" ? "Audio" : "[adjunto]"))}</span>
+            <span>${m.direction === "outbound" ? "Tú: " : ""}${esc(m.body ?? kindLabel(m))}</span>
           </button>`).join("") ||
-          `<p class="muted small" style="padding: 16px">Aún no hay mensajes. Escríbele a tu cuenta de Instagram desde otra cuenta y aparecerá aquí.</p>`;
+          `<p class="muted small" style="padding: 16px">${msgType === "whatsapp" ? "Aún no hay mensajes. Escríbele a tu número de WhatsApp desde otro teléfono y aparecerá aquí." : "Aún no hay mensajes. Escríbele a tu cuenta de Instagram desde otra cuenta y aparecerá aquí."}</p>`;
 
         const thread = messages.filter((m) => m.contact_id === activeContact);
-        const content = (m) => m.type === "audio" && m.media?.url
-          ? `<audio controls preload="none" src="${esc(m.media.url)}"></audio>`
-          : esc(m.body ?? "[adjunto]");
+        const content = (m) => {
+          const url = m.media?.url;
+          if (m.type === "audio" && url) return `<audio controls preload="none" src="${esc(url)}"></audio>`;
+          if (m.type === "image" && url) return `<img src="${esc(url)}" alt="" style="max-width: 220px; border-radius: 12px; display: block" />${m.body ? esc(m.body) : ""}`;
+          if (m.type === "location" && m.location) return `Ubicación: ${esc(m.location.name ?? `${m.location.lat}, ${m.location.lng}`)}`;
+          return esc(m.body ?? kindLabel(m));
+        };
         const buttons = (m) => (m.quick_replies ?? []).length ? `<span class="qr">${m.quick_replies.map((q) => esc(q.title)).join(" · ")}</span>` : "";
         $("bubbles").innerHTML = thread.map((m) => `
           <div class="bubble ${m.direction === "outbound" ? "out" : ""}">
@@ -846,8 +890,14 @@
       $("reply-kind").onchange = () => {
         const kind = $("reply-kind").value;
         $("reply-buttons").classList.toggle("hidden", kind !== "buttons");
-        $("reply-text").type = kind === "audio" ? "url" : "text";
-        $("reply-text").placeholder = kind === "audio" ? "Enlace https del audio (m4a, mp4, wav)" : "Escribe una respuesta…";
+        const file = ["audio", "image", "video", "document"].includes(kind);
+        $("reply-text").type = file ? "url" : "text";
+        $("reply-text").placeholder = {
+          audio: "Enlace https del audio (m4a, mp4, wav)",
+          image: "Enlace https de la foto (jpg o png)",
+          video: "Enlace https del video (mp4)",
+          document: "Enlace https del documento (pdf)",
+        }[kind] ?? "Escribe una respuesta…";
       };
 
       $("f-reply").onsubmit = async (e) => {
@@ -857,12 +907,14 @@
         const kind = $("reply-kind").value;
         const buttons = $("reply-buttons").value.split(",").map((b) => b.trim()).filter(Boolean);
         $("reply-send").disabled = true;
-        const r = await api("POST", `/api/channels/${instagram().id}/messages`, { contact_id: activeContact, text, kind, buttons });
+        const r = await api("POST", `/api/channels/${msgChannel().id}/messages`, { contact_id: activeContact, text, kind, buttons });
         $("reply-send").disabled = false;
         if (!r.ok) {
           const outside = r.data.error?.code === "outside_24h_window";
           $("reply-msg").textContent = outside
-            ? "Pasaron más de 24 h desde el último mensaje del cliente: Instagram no deja responder hasta que vuelva a escribir."
+            ? (msgType === "whatsapp"
+              ? "Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp solo deja mandarle una plantilla."
+              : "Pasaron más de 24 h desde el último mensaje del cliente: Instagram no deja responder hasta que vuelva a escribir.")
             : r.data.error?.message ?? "No se pudo enviar";
           $("reply-msg").classList.remove("hidden");
           return;

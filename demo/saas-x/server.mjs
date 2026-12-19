@@ -33,7 +33,7 @@ if (!KEY) {
 }
 
 // Lo que Web X ofrece a sus usuarios y ya está listo en Sinapsa
-const CONNECTABLE = ["google_calendar", "instagram"];
+const CONNECTABLE = ["google_calendar", "instagram", "whatsapp"];
 
 async function sinapsa(method, path, body) {
   const res = await fetch(`${API}/api/v1${path}`, {
@@ -141,8 +141,13 @@ createServer(async (req, res) => {
         const { contact_id, text, kind, buttons } = await readJson(req);
         const to = { contact_id: Number(contact_id) };
         let body;
+        const link = String(text ?? "").slice(0, 2000);
         if (kind === "audio") {
-          body = { channel_id: Number(id), to, type: "audio", audio: { link: String(text ?? "").slice(0, 2000) } };
+          body = { channel_id: Number(id), to, type: "audio", audio: { link } };
+        } else if (kind === "image" || kind === "video") {
+          body = { channel_id: Number(id), to, type: kind, [kind]: { link } };
+        } else if (kind === "document") {
+          body = { channel_id: Number(id), to, type: "document", document: { link, filename: link.split("/").pop().split("?")[0] || "archivo" } };
         } else {
           body = { channel_id: Number(id), to, type: "text", text: { body: String(text ?? "").slice(0, 1000) } };
           // Respuestas rápidas: hasta 13 botones de 20 caracteres; el payload lo arma Web X

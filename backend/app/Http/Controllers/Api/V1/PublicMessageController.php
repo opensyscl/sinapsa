@@ -37,6 +37,11 @@ use Illuminate\Support\Facades\Validator;
  */
 class PublicMessageController extends Controller
 {
+    /** Límites de Meta para respuestas rápidas (Instagram y Messenger) */
+    public const QUICK_REPLIES_MAX = 13;
+    public const QUICK_REPLY_TITLE_MAX = 20;
+    public const QUICK_REPLY_PAYLOAD_MAX = 1000;
+
     public function send(Request $request): JsonResponse
     {
         $payload = $this->validatePayload($request);
@@ -47,6 +52,7 @@ class PublicMessageController extends Controller
         $conversation = $this->upsertConversation($channel, $contact);
 
         $type = MessageType::from($payload['type']);
+        $this->enforceChannelSupport($channel, $type, $payload);
         $this->enforceWindowOrTemplate($conversation, $type);
 
         $message = Message::create([
@@ -71,6 +77,9 @@ class PublicMessageController extends Controller
                 'language' => data_get($payload, 'template.language', 'es'),
                 'components' => data_get($payload, 'template.components', []),
             ] : null,
+            'quick_replies' => isset($payload['quick_replies'])
+                ? array_map(fn (array $q) => ['title' => $q['title'], 'payload' => $q['payload']], $payload['quick_replies'])
+                : null,
         ]);
 
         SendOutboundMessage::dispatch($message->id)
@@ -162,6 +171,9 @@ class PublicMessageController extends Controller
             'location.lng' => ['required_if:type,location', 'numeric'],
             'location.name' => ['nullable', 'string'],
             'location.address' => ['nullable', 'string'],
+            'quick_replies' => ['nullable', 'array', 'list', 'min:1', 'max:' . self::QUICK_REPLIES_MAX],
+            'quick_replies.*.title' => ['required', 'string', 'max:' . self::QUICK_REPLY_TITLE_MAX],
+            'quick_replies.*.payload' => ['required', 'string', 'max:' . self::QUICK_REPLY_PAYLOAD_MAX],
         ]);
 
         if ($validator->fails()) {
@@ -184,6 +196,31 @@ class PublicMessageController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * Lo que el canal no puede mandar se rechaza antes de encolar:
+     *  - quick_replies: solo Instagram y Messenger, y solo con type=text.
+     *  - Instagram y Messenger mandan archivos por URL (`{type}.link`), no por id de media.
+     */
+    protected function enforceChannelSupport(Channel $channel, MessageType $type, array $payload): void
+    {
+        $metaDm = in_array($channel->type, [ChannelType::Instagram->value, ChannelType::Messenger->value], true);
+
+        if (! empty($payload['quick_replies'])) {
+            if (! $metaDm) {
+                throw ApiException::invalidRequest('quick_replies_not_supported', 'Quick replies are only available on Instagram and Messenger. On WhatsApp use an interactive message.', 'quick_replies');
+            }
+            if ($type !== MessageType::Text) {
+                throw ApiException::invalidRequest('quick_replies_not_supported', 'Quick replies can only be sent with type=text.', 'quick_replies');
+            }
+        }
+
+        $mediaKey = $type->value;
+        if ($metaDm && in_array($type, [MessageType::Image, MessageType::Video, MessageType::Audio, MessageType::Document], true)
+            && empty(data_get($payload, "{$mediaKey}.link"))) {
+            throw ApiException::invalidRequest('missing_media_link', "{$mediaKey}.link is required: this channel sends files by public URL.", "{$mediaKey}.link");
+        }
     }
 
     protected function resolveChannel(int $channelId, int $workspaceId): Channel
@@ -331,6 +368,9 @@ class PublicMessageController extends Controller
             'failed_at' => $m->failed_at?->toIso8601String(),
             // [{by: contact|account, emoji, reaction, reacted_at}]
             'reactions' => $m->reactions ?? [],
+            // Saliente: botones ofrecidos [{title, payload}]. Entrante: el payload que tocó el contacto.
+            'quick_replies' => $m->quick_replies,
+            'quick_reply_payload' => $m->quick_reply_payload,
             'created_at' => $m->created_at?->toIso8601String(),
         ];
     }

@@ -97,13 +97,13 @@ En producción: app.sinapsahq.com (panel), api.sinapsahq.com, playground.sinapsa
 **Hecho y probado en producción con @elephant.28204302:**
 - Auth del panel, workspaces, claves de API con scopes, webhooks salientes con reintentos y replay, registros de llamadas.
 - Ventana de conexión (`/connect` + SDK) para Instagram (inicio de sesión de Instagram y de Facebook), WhatsApp, Messenger y Google Calendar.
-- Instagram: DMs (recibir y responder texto, imagen y video), comentarios (responder, por privado, ocultar, borrar), publicaciones, métricas, reacciones a mensajes, me gusta de publicaciones (sondeo cada 10 min) y menciones en historias.
+- Instagram: DMs (recibir y responder texto, imagen y video), comentarios (responder, por privado, ocultar, borrar), publicaciones, métricas, reacciones a mensajes, me gusta de publicaciones (sondeo cada 10 min) y menciones en historias, audio y respuestas rápidas (botones) en DMs de Instagram y Messenger, publicar por API (imagen, carrusel, reel, historia; falta probar en producción).
 - Panel oscuro con el estilo de la ventana de conexión.
 - Guía para integradores: `frontend/content/docs/integracion-instagram.md` (se ve en /docs del panel).
 
 **Pendiente:**
 - Menciones en pie de foto y en comentario: Meta no las avisa con la app en modo desarrollo (probado 2026-12-14). Volver a probar después de la revisión de Meta; sin scraping.
-- Instagram: publicar contenido, desconectar por API, más tipos de mensaje (audio, respuestas rápidas).
+- Instagram: probar publicar contenido en producción (@elephant tiene que reconectar para dar el permiso), desconectar por API.
 - Revisión de Meta (App Review). Antes de publicar la app, apagar `INSTAGRAM_COMMENTS_ENABLED` e `INSTAGRAM_INSIGHTS_ENABLED` si no se aprueban esos permisos.
 - Decisiones abiertas: borrar el mensaje del bot de CamJ guardado como entrante, renombrar el workspace "Jos" a "Web X", error 500 con token vacío sin `Accept: application/json`, marcar comentario como borrado cuando Instagram dice que no existe.
 

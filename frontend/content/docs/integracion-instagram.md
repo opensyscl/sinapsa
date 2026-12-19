@@ -279,6 +279,8 @@ También ves `reactions` en `GET /api/v1/messages`. Casos:
 | `document` | Archivo, en `media_url`. |
 | `unknown` | Algo que no reconocemos. Muéstralo como "mensaje no soportado". |
 
+Si el contacto toca un botón de respuesta rápida (sección 6), llega como `text` con el título del botón en `body` y tu `payload` en `data.message.quick_reply_payload`. En los demás mensajes `quick_reply_payload` es `null`.
+
 Las reacciones (corazones) y los mensajes que el contacto borra todavía no se reenvían.
 
 Los enlaces de `media_url` son de Instagram y vencen en unos días: si necesitas el archivo, descárgalo al recibirlo.
@@ -361,6 +363,33 @@ Respuesta `202`: el mensaje queda en cola y el resultado te llega por webhook (`
 | `text` | `"text": { "body": "..." }` (hasta 1000 caracteres en Instagram) |
 | `image` | `"image": { "link": "https://.../foto.jpg" }` |
 | `video` | `"video": { "link": "https://.../video.mp4" }` |
+| `audio` | `"audio": { "link": "https://.../nota.m4a" }` (aac, m4a, wav o mp4, hasta 25 MB) |
+
+El enlace tiene que ser https y público: Instagram lo descarga. Sin `link` la API responde `422` con `missing_media_link`.
+
+**Respuestas rápidas (botones)**
+
+Un mensaje `text` puede llevar hasta 13 botones. El contacto ve los títulos debajo del mensaje y, al tocar uno, te llega como mensaje con su `payload` en `quick_reply_payload` (sección 5).
+
+```json
+{
+  "channel_id": 31,
+  "to": { "contact_id": 905 },
+  "type": "text",
+  "text": { "body": "¿Qué talla buscas?" },
+  "quick_replies": [
+    { "title": "S", "payload": "TALLA_S" },
+    { "title": "M", "payload": "TALLA_M" }
+  ]
+}
+```
+
+| Regla | Si no se cumple |
+|---|---|
+| Entre 1 y 13 botones, cada uno con `title` (hasta 20 caracteres) y `payload` (hasta 1000) | `422` con el campo que falla. |
+| Solo en `type: "text"` y en canales de Instagram o Messenger | `422` con `quick_replies_not_supported`. |
+
+Los botones desaparecen cuando el contacto toca uno o escribe otra cosa.
 
 **Reglas de Instagram**
 
@@ -861,7 +890,12 @@ Todos los errores tienen la misma forma:
 | Publicas por API | `202` y luego `media.published` o `media.publish_failed` (ver sección 11). |
 | Respondes dentro de 24 horas | `202` y luego `message.sent` (o `message.failed`). |
 | Respondes pasadas 24 horas | `400` con `outside_24h_window`; no se envía. |
-| Mandas un tipo que Instagram no acepta (audio, documento, plantilla…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image` o `video`. |
+| Mandas un tipo que Instagram no acepta (documento, plantilla, ubicación…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image`, `video` o `audio`. |
+| Mandas imagen, video o audio sin `link` | `422` con `missing_media_link`. |
+| Mandas botones en algo que no es texto, o en un canal que no es Instagram ni Messenger | `422` con `quick_replies_not_supported`. |
+| Mandas más de 13 botones, o un título de más de 20 caracteres | `422` con el campo que falla. |
+| Instagram no puede descargar el audio o el formato no sirve | `message.failed` con el código de Meta (por ejemplo `100`). |
+| El contacto toca un botón | `message.received` de tipo `text` con `quick_reply_payload`. |
 | La cuenta está en `error` o desconectada | `message.failed` con `error_code: "channel_not_connected"`. |
 | Instagram rechaza el mensaje | `message.failed` con el código y el motivo de Instagram. |
 | Instagram no responde | Sinapsa reintenta 4 veces en unos 13 minutos; si sigue fallando, `message.failed` con `error_code: "send_failed"`. |

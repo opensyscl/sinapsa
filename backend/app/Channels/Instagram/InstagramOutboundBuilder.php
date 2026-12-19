@@ -15,8 +15,8 @@ use InvalidArgumentException;
  *     "message":   { ... según tipo ... }
  *   }
  *
- * Tipos soportados en MVP: text, image (URL), video (URL).
- * Reactions, stickers, story replies → out of MVP.
+ * Tipos: text (con quick_replies opcionales), image, video y audio (por URL).
+ * Documentos, stickers y plantillas no: el job marca unsupported_message_type.
  */
 class InstagramOutboundBuilder
 {
@@ -28,23 +28,12 @@ class InstagramOutboundBuilder
 
         return match ($msg->type) {
             MessageType::Text => $base + [
-                'message' => ['text' => (string) ($msg->body ?? '')],
+                'message' => ['text' => (string) ($msg->body ?? '')] + $this->quickReplies($msg),
             ],
-            MessageType::Image => $base + [
+            MessageType::Image, MessageType::Video, MessageType::Audio => $base + [
                 'message' => [
                     'attachment' => [
-                        'type' => 'image',
-                        'payload' => array_filter([
-                            'url' => $msg->media?->url,
-                            'is_reusable' => true,
-                        ]),
-                    ],
-                ],
-            ],
-            MessageType::Video => $base + [
-                'message' => [
-                    'attachment' => [
-                        'type' => 'video',
+                        'type' => $msg->type->value,
                         'payload' => array_filter([
                             'url' => $msg->media?->url,
                             'is_reusable' => true,
@@ -56,5 +45,19 @@ class InstagramOutboundBuilder
                 "Instagram outbound: tipo no soportado [{$msg->type->value}]."
             ),
         };
+    }
+
+    /** Botones de respuesta rápida: Instagram y Messenger usan la misma forma. */
+    protected function quickReplies(NormalizedMessage $msg): array
+    {
+        if (empty($msg->quick_replies)) {
+            return [];
+        }
+
+        return ['quick_replies' => array_map(fn (array $q) => [
+            'content_type' => 'text',
+            'title' => (string) $q['title'],
+            'payload' => (string) $q['payload'],
+        ], $msg->quick_replies)];
     }
 }

@@ -258,6 +258,8 @@ messages (id BIGSERIAL, workspace_id, conversation_id, channel_id, contact_id,
           external_id, client_idempotency_key,
           body TEXT, media_url, media_mime,
           template_name, template_payload JSONB, raw_payload JSONB,
+          quick_replies JSONB,        -- salientes: [{title, payload}] (IG/Messenger, solo text)
+          quick_reply_payload TEXT,   -- entrantes: payload del botón que tocó el contacto
           error_code, error_message,
           sent_at, delivered_at, read_at, failed_at, created_at
 ) PARTITION BY RANGE (created_at);
@@ -518,6 +520,8 @@ GET    /api/v1/messages/{id}
 POST   /api/v1/messages/{id}/retry       (si failed)
 POST   /api/v1/messages/{id}/read
 ```
+- Instagram y Messenger aceptan `text`, `image`, `video` y `audio` (`{type}.link` https obligatorio, si falta 422 `missing_media_link`).
+- `quick_replies`: hasta 13 `{title (≤20), payload (≤1000)}`, solo en `type: text` de Instagram o Messenger (si no, 422 `quick_replies_not_supported`). Cuando el contacto toca uno, el mensaje entrante trae `quick_reply_payload`.
 
 Body discriminado por `type`: `text`, `template`, `image`, `interactive`, etc.
 

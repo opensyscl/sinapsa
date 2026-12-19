@@ -161,7 +161,11 @@
       .bubble .react { position: absolute; bottom: -10px; right: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; font-size: 12px; line-height: 18px; }
       .bubble.out .react { right: auto; left: 8px; }
       .bubble:has(.react) { margin-bottom: 10px; }
-      .reply { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+      .reply { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+      .reply input { flex: 1; min-width: 160px; }
+      .reply select { width: auto; }
+      .bubble audio { display: block; max-width: 240px; height: 36px; }
+      .bubble .qr { display: block; margin-top: 6px; font-weight: 500; }
       /* Instagram: subsecciones */
       .subtabs { display: flex; gap: 20px; margin: -8px 0 24px; }
       .subtabs button { color: var(--muted); font-weight: 500; padding: 0; }
@@ -469,7 +473,13 @@
             <div class="thread">
               <div class="bubbles" id="bubbles"></div>
               <form class="reply hidden" id="f-reply">
+                <select id="reply-kind" aria-label="Tipo de respuesta">
+                  <option value="text">Texto</option>
+                  <option value="buttons">Con botones</option>
+                  <option value="audio">Audio</option>
+                </select>
                 <input id="reply-text" required maxlength="1000" placeholder="Escribe una respuesta…" autocomplete="off" />
+                <input id="reply-buttons" class="hidden" maxlength="300" placeholder="Botones separados por coma: Sí, No, Más tarde" autocomplete="off" aria-label="Botones" />
                 <button class="btn primary" id="reply-send">Enviar</button>
               </form>
               <div id="reply-msg" class="note bad hidden" style="margin: 0 12px 12px" role="status"></div>
@@ -806,14 +816,18 @@
         $("convs").innerHTML = convs.map((m) => `
           <button class="conv ${m.contact_id === activeContact ? "on" : ""}" data-contact="${m.contact_id}">
             <b>${esc(contactName(m))}</b>
-            <span>${m.direction === "outbound" ? "Tú: " : ""}${esc(m.body ?? "[adjunto]")}</span>
+            <span>${m.direction === "outbound" ? "Tú: " : ""}${esc(m.body ?? (m.type === "audio" ? "Audio" : "[adjunto]"))}</span>
           </button>`).join("") ||
           `<p class="muted small" style="padding: 16px">Aún no hay mensajes. Escríbele a tu cuenta de Instagram desde otra cuenta y aparecerá aquí.</p>`;
 
         const thread = messages.filter((m) => m.contact_id === activeContact);
+        const content = (m) => m.type === "audio" && m.media?.url
+          ? `<audio controls preload="none" src="${esc(m.media.url)}"></audio>`
+          : esc(m.body ?? "[adjunto]");
+        const buttons = (m) => (m.quick_replies ?? []).length ? `<span class="qr">${m.quick_replies.map((q) => esc(q.title)).join(" · ")}</span>` : "";
         $("bubbles").innerHTML = thread.map((m) => `
           <div class="bubble ${m.direction === "outbound" ? "out" : ""}">
-            ${esc(m.body ?? "[adjunto]")}
+            ${content(m)}${buttons(m)}
             <small>${hhmm(m.created_at)}${m.direction === "outbound" ? ` · ${m.status === "failed" ? "no se envió" : m.status === "queued" ? "enviando" : "enviado"}` : ""}</small>
             ${(m.reactions ?? []).length ? `<span class="react" title="${esc(m.reactions.map((r) => (r.by === "contact" ? contactName(m) : "Tú") + " reaccionó " + (r.emoji ?? "")).join(" · "))}">${m.reactions.map((r) => esc(r.emoji ?? "❤")).join("")}</span>` : ""}
           </div>`).join("");
@@ -829,12 +843,21 @@
         renderInbox();
       };
 
+      $("reply-kind").onchange = () => {
+        const kind = $("reply-kind").value;
+        $("reply-buttons").classList.toggle("hidden", kind !== "buttons");
+        $("reply-text").type = kind === "audio" ? "url" : "text";
+        $("reply-text").placeholder = kind === "audio" ? "Enlace https del audio (m4a, mp4, wav)" : "Escribe una respuesta…";
+      };
+
       $("f-reply").onsubmit = async (e) => {
         e.preventDefault();
         const text = $("reply-text").value.trim();
         if (!text || !activeContact) return;
+        const kind = $("reply-kind").value;
+        const buttons = $("reply-buttons").value.split(",").map((b) => b.trim()).filter(Boolean);
         $("reply-send").disabled = true;
-        const r = await api("POST", `/api/channels/${instagram().id}/messages`, { contact_id: activeContact, text });
+        const r = await api("POST", `/api/channels/${instagram().id}/messages`, { contact_id: activeContact, text, kind, buttons });
         $("reply-send").disabled = false;
         if (!r.ok) {
           const outside = r.data.error?.code === "outside_24h_window";
@@ -846,6 +869,7 @@
         }
         $("reply-msg").classList.add("hidden");
         $("reply-text").value = "";
+        $("reply-buttons").value = "";
         await loadMessages();
       };
 

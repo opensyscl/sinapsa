@@ -41,9 +41,11 @@ class Message extends Model
         'error_code', 'error_message',
         'sent_at', 'delivered_at', 'read_at', 'failed_at',
         'reactions',
+        'quick_replies', 'quick_reply_payload',
     ];
 
     protected $casts = [
+        'quick_replies' => 'array',
         'template_payload' => 'array',
         'reactions' => 'array',
         'raw_payload' => 'array',

@@ -32,6 +32,9 @@ class MessageResource extends JsonResource
             'failed_at' => $this->failed_at?->toIso8601String(),
             // [{by: contact|account, emoji, reaction, reacted_at}]
             'reactions' => $this->reactions ?? [],
+            // Saliente: botones ofrecidos [{title, payload}]. Entrante: el payload que tocó el contacto.
+            'quick_replies' => $this->quick_replies,
+            'quick_reply_payload' => $this->quick_reply_payload,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

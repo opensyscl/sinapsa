@@ -46,6 +46,10 @@ class NormalizedMessage extends Data
         public ?string $reaction_emoji = null,       // reaction (apunta a external_id de otro msg)
         public ?string $reacted_to_external_id = null,
 
+        // Respuestas rápidas (IG, Messenger): saliente [{title, payload}]; entrante, el payload tocado
+        public ?array $quick_replies = null,
+        public ?string $quick_reply_payload = null,
+
         // Snippet del payload original Meta para auditoría (no el webhook entero)
         public ?array $raw = null,
     ) {}

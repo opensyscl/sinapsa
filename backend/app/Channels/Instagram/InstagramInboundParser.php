@@ -166,6 +166,8 @@ class InstagramInboundParser
             external_id: data_get($msg, 'mid'),
             body: $body,
             media: $media,
+            // Tocó un botón de respuesta rápida: el texto es el título y aquí va el payload
+            quick_reply_payload: data_get($msg, 'quick_reply.payload'),
             raw: $event,
         );
     }

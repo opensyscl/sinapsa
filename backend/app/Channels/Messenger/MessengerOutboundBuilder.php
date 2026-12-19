@@ -31,7 +31,7 @@ class MessengerOutboundBuilder
 
         return match ($msg->type) {
             MessageType::Text => $base + [
-                'message' => ['text' => (string) ($msg->body ?? '')],
+                'message' => ['text' => (string) ($msg->body ?? '')] + $this->quickReplies($msg),
             ],
             MessageType::Image, MessageType::Video, MessageType::Audio, MessageType::Document => $base + [
                 'message' => [
@@ -48,5 +48,19 @@ class MessengerOutboundBuilder
                 "Messenger outbound: tipo no soportado [{$msg->type->value}]."
             ),
         };
+    }
+
+    /** Botones de respuesta rápida: Instagram y Messenger usan la misma forma. */
+    protected function quickReplies(NormalizedMessage $msg): array
+    {
+        if (empty($msg->quick_replies)) {
+            return [];
+        }
+
+        return ['quick_replies' => array_map(fn (array $q) => [
+            'content_type' => 'text',
+            'title' => (string) $q['title'],
+            'payload' => (string) $q['payload'],
+        ], $msg->quick_replies)];
     }
 }

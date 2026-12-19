@@ -78,7 +78,7 @@ class SendOutboundMessageTest extends TestCase
     {
         Queue::fake();
         Http::fake();
-        $message = $this->outbound('audio', ['media_url' => 'https://cdn.test/nota.ogg']);
+        $message = $this->outbound('location');
 
         app()->call([new SendOutboundMessage($message->id), 'handle']);
 

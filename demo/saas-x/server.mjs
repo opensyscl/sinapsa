@@ -138,8 +138,17 @@ createServer(async (req, res) => {
         return sendCall(res, { method: "GET", path: `/api/v1${path}` }, r);
       }
       if (req.method === "POST") {
-        const { contact_id, text } = await readJson(req);
-        const body = { channel_id: Number(id), to: { contact_id: Number(contact_id) }, type: "text", text: { body: String(text ?? "").slice(0, 1000) } };
+        const { contact_id, text, kind, buttons } = await readJson(req);
+        const to = { contact_id: Number(contact_id) };
+        let body;
+        if (kind === "audio") {
+          body = { channel_id: Number(id), to, type: "audio", audio: { link: String(text ?? "").slice(0, 2000) } };
+        } else {
+          body = { channel_id: Number(id), to, type: "text", text: { body: String(text ?? "").slice(0, 1000) } };
+          // Respuestas rápidas: hasta 13 botones de 20 caracteres; el payload lo arma Web X
+          const list = Array.isArray(buttons) ? buttons.map((b) => String(b).trim().slice(0, 20)).filter(Boolean).slice(0, 13) : [];
+          if (kind === "buttons" && list.length) body.quick_replies = list.map((title, i) => ({ title, payload: `WEBX_${i + 1}` }));
+        }
         const r = await sinapsa("POST", "/messages", body);
         return sendCall(res, { method: "POST", path: "/api/v1/messages", body }, r);
       }

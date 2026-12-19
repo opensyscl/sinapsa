@@ -161,6 +161,7 @@ class SendOutboundMessage implements ShouldQueue
             template_name: $message->template_name,
             template_language: data_get($message->template_payload, 'language'),
             template_components: data_get($message->template_payload, 'components'),
+            quick_replies: $message->quick_replies,
         );
     }
 

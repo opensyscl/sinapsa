@@ -34,51 +34,41 @@ import { WebhookDeliveriesDialog } from "@/components/developers/WebhookDeliveri
 function TokenRow({ token }: { token: ApiToken }) {
   const revoke = useRevokeApiToken();
   return (
-    <Card className="p-5">
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold tracking-tight">{token.name}</h3>
-            <Badge tone={token.mode === "live" ? "solid" : "outline"}>{token.mode}</Badge>
-            {token.is_revoked && <Badge tone="destructive">revocado</Badge>}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <code className="font-mono">{token.prefix}…</code>
-            <span>·</span>
-            <span>
-              Creado{" "}
-              {token.created_by ? `por ${token.created_by.name} ` : ""}
-              el {dayjs(token.created_at).format("DD/MM/YYYY")}
-            </span>
-            {token.last_used_at && (
-              <>
-                <span>·</span>
-                <span>último uso {dayjs(token.last_used_at).format("DD/MM HH:mm")}</span>
-              </>
-            )}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {token.scopes.map((s) => (
-              <code
-                key={s}
-                className="rounded-md bg-accent px-1.5 py-0.5 text-xs"
-              >
-                {s}
-              </code>
-            ))}
-          </div>
+    <tr className={cn(token.is_revoked && "text-muted-foreground")}>
+      <td className="max-w-0 py-3 pr-4">
+        <div className="truncate font-medium text-foreground">{token.name}</div>
+        <code className="block truncate text-xs text-muted-foreground">{token.prefix}…</code>
+      </td>
+      <td className="hidden py-3 pr-4 lg:table-cell">
+        <div className="flex flex-wrap gap-1">
+          {token.scopes.map((s) => (
+            <code key={s} className="rounded-md bg-accent px-1.5 py-0.5 text-xs">
+              {s}
+            </code>
+          ))}
         </div>
+      </td>
+      <td className="hidden py-3 pr-4 text-muted-foreground md:table-cell">
+        <div className="tabular-nums">{dayjs(token.created_at).format("DD/MM/YYYY")}</div>
+        {token.created_by && <div className="truncate text-xs">{token.created_by.name}</div>}
+      </td>
+      <td className="hidden py-3 pr-4 tabular-nums text-muted-foreground sm:table-cell">
+        {token.last_used_at ? dayjs(token.last_used_at).format("DD/MM HH:mm") : "Nunca"}
+      </td>
+      <td className="py-3 pr-4">
+        {token.is_revoked ? (
+          <Badge tone="destructive">Revocado</Badge>
+        ) : (
+          <Badge tone={token.mode === "live" ? "positive" : "outline"}>{token.mode === "live" ? "Activo" : "Prueba"}</Badge>
+        )}
+      </td>
+      <td className="py-3 text-right">
         {!token.is_revoked && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
-              if (
-                !confirm(
-                  `¿Revocar "${token.name}"? Las requests con este token devolverán 401.`,
-                )
-              )
-                return;
+              if (!confirm(`¿Revocar "${token.name}"? Las llamadas con este token van a responder 401.`)) return;
               revoke.mutate(token.id, {
                 onSuccess: () => toast.success("Token revocado"),
               });
@@ -89,7 +79,33 @@ function TokenRow({ token }: { token: ApiToken }) {
             Revocar
           </Button>
         )}
-      </div>
+      </td>
+    </tr>
+  );
+}
+
+function TokensTable({ tokens }: { tokens: ApiToken[] }) {
+  // Los activos primero; los revocados quedan abajo como historial
+  const sorted = [...tokens].sort((a, b) => Number(a.is_revoked) - Number(b.is_revoked));
+  return (
+    <Card className="overflow-hidden px-5">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th className="h-10 pr-4 font-medium">Nombre</th>
+            <th className="hidden h-10 pr-4 font-medium lg:table-cell">Permisos</th>
+            <th className="hidden h-10 pr-4 font-medium md:table-cell">Creado</th>
+            <th className="hidden h-10 pr-4 font-medium sm:table-cell">Último uso</th>
+            <th className="h-10 pr-4 font-medium">Estado</th>
+            <th className="h-10" />
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-rule">
+          {sorted.map((t) => (
+            <TokenRow key={t.id} token={t} />
+          ))}
+        </tbody>
+      </table>
     </Card>
   );
 }
@@ -171,15 +187,15 @@ function WebhookRow({
 function CurlSnippet() {
   const [copied, setCopied] = useState(false);
   const snippet = `# Sustituye sk_live_xxx por tu token real
-curl -X POST http://localhost:48000/api/v1/messages \\
+curl -X POST https://api.sinapsahq.com/api/v1/messages \\
   -H "Authorization: Bearer sk_live_xxx" \\
   -H "Idempotency-Key: $(uuidgen)" \\
   -H "Content-Type: application/json" \\
   -d '{
     "channel_id": 1,
-    "to": { "phone": "+34666123456" },
-    "type": "template",
-    "template": { "name": "hello_world", "language": "en_US" }
+    "to": { "contact_id": 1 },
+    "type": "text",
+    "text": { "body": "Hola desde mi app" }
   }'`;
 
   return (
@@ -226,8 +242,8 @@ export default function DevelopersPage() {
           <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Desarrolladores</h1>
           <p className="text-sm text-muted-foreground">
             Tokens API, webhooks salientes y documentación.{" "}
-            <Link href="/docs/integracion-instagram" className="text-foreground underline underline-offset-2">
-              Guía: integrar Instagram en tu app
+            <Link href="/docs" className="text-foreground underline underline-offset-2">
+              Guías de integración
             </Link>
           </p>
         </div>
@@ -297,7 +313,7 @@ export default function DevelopersPage() {
               </CardHeader>
             </Card>
           )}
-          {tokens.data?.data.map((t) => <TokenRow key={t.id} token={t} />)}
+          {!!tokens.data?.data.length && <TokensTable tokens={tokens.data.data} />}
           <CurlSnippet />
         </div>
       )}

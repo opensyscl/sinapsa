@@ -14,6 +14,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\WaTemplate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -54,6 +55,7 @@ class PublicMessageController extends Controller
 
         $type = MessageType::from($payload['type']);
         $this->enforceChannelSupport($channel, $type, $payload);
+        $this->enforceTemplateApproved($channel, $type, $payload);
         $this->enforceWindowOrTemplate($conversation, $type);
 
         $message = Message::create([
@@ -257,6 +259,30 @@ class PublicMessageController extends Controller
         if (in_array($type, [MessageType::Image, MessageType::Video, MessageType::Audio, MessageType::Document], true)
             && empty(data_get($payload, "{$mediaKey}.link"))) {
             throw ApiException::invalidRequest('missing_media_link', "{$mediaKey}.link is required: this channel sends files by public URL.", "{$mediaKey}.link");
+        }
+    }
+
+    /**
+     * Si Sinapsa ya conoce la plantilla y Meta no la aprobó (pendiente, rechazada, pausada),
+     * se rechaza al momento. Si no la conoce (creada fuera y sin sincronizar), decide Meta.
+     */
+    protected function enforceTemplateApproved(Channel $channel, MessageType $type, array $payload): void
+    {
+        if ($type !== MessageType::Template) {
+            return;
+        }
+        $known = WaTemplate::withoutGlobalScopes()
+            ->where('channel_id', $channel->id)
+            ->where('name', data_get($payload, 'template.name'))
+            ->where('language', data_get($payload, 'template.language', 'es'))
+            ->first();
+
+        if ($known && $known->status !== WaTemplate::STATUS_APPROVED) {
+            throw ApiException::invalidRequest(
+                'template_not_approved',
+                "Template [{$known->name}/{$known->language}] is {$known->status}; only APPROVED templates can be sent.",
+                'template.name',
+            );
         }
     }
 

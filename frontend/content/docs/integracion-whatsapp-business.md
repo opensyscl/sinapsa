@@ -21,8 +21,8 @@ Con esta guía tu app deja que sus usuarios conecten su número de WhatsApp Busi
 
 En el panel de Sinapsa, **API y webhooks**:
 
-1. **Crea una clave de API** con `channels:write`, `channels:read`, `messages:write` y `messages:read`.
-2. **Crea un webhook** con la URL de tu backend y los eventos `message.*`. Guarda el **secreto**: lo usas para verificar la firma.
+1. **Crea una clave de API** con `channels:write`, `channels:read`, `messages:write`, `messages:read`, `templates:read` y `templates:write`.
+2. **Crea un webhook** con la URL de tu backend y los eventos `message.*` y `template.*`. Guarda el **secreto**: lo usas para verificar la firma.
 
 > La clave `sk_live_…` va solo en tu backend. Nunca la pongas en el navegador ni en una app móvil.
 
@@ -220,7 +220,7 @@ Cuando el contacto toca uno, te llega `message.received` de tipo `text` con `qui
 }
 ```
 
-La plantilla tiene que estar **aprobada por Meta** en la cuenta de WhatsApp Business de tu usuario. Se crean y se revisan en el panel de Sinapsa (**Plantillas**) o en el administrador de WhatsApp de Meta. Si el nombre o el idioma no coinciden, llega `message.failed` con el código de Meta (por ejemplo `132001`). Meta cobra las conversaciones que empiezan con plantilla.
+La plantilla tiene que estar **aprobada por Meta** en la cuenta de WhatsApp Business de tu usuario: se crean por API (sección 7), en el panel de Sinapsa o en el administrador de WhatsApp de Meta. Si Sinapsa sabe que no está aprobada, la API responde `422` con `template_not_approved`. Si Sinapsa no la conoce, decide Meta: si el nombre o el idioma no coinciden, llega `message.failed` con su código (por ejemplo `132001`). Meta cobra las conversaciones que empiezan con plantilla.
 
 **Escribiendo…**
 
@@ -231,7 +231,94 @@ Mientras preparas la respuesta, `POST /api/v1/messages/{id}/typing` con el id de
 - **Ventana de 24 horas.** Puedes mandar cualquier tipo hasta 24 horas después del último mensaje del contacto. Pasado eso, o si nunca te escribió, solo plantillas: lo demás responde `422` con `outside_24h_window`.
 - Para leer el historial: `GET /api/v1/messages?conversation_id=412` (también filtra por `contact_id`, `direction` y `status`; se pagina con `meta.next_cursor`).
 
-## 7. Errores
+## 7. Plantillas
+
+Cada número tiene sus plantillas (en su cuenta de WhatsApp Business). Al conectar un número, Sinapsa trae solas las que ya tenía.
+
+**Listar**
+
+```bash
+curl "https://api.sinapsahq.com/api/v1/channels/2/templates?status=APPROVED" \
+  -H "Authorization: Bearer sk_live_xxx"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 14,
+      "channel_id": 2,
+      "name": "recordatorio_cita",
+      "language": "es_CL",
+      "category": "UTILITY",
+      "status": "APPROVED",
+      "components": [{ "type": "BODY", "text": "Hola {{1}}, tu cita es el {{2}}." }],
+      "meta_template_id": "1209384756",
+      "rejected_reason": null,
+      "last_synced_at": "2026-12-19T18:02:11+00:00"
+    }
+  ]
+}
+```
+
+Filtros: `status` (`APPROVED`, `PENDING`, `REJECTED`, `PAUSED`, `DISABLED`), `language` y `name`. Una sola: `GET /api/v1/templates/{id}`.
+
+**Crear**
+
+```bash
+curl -X POST https://api.sinapsahq.com/api/v1/channels/2/templates \
+  -H "Authorization: Bearer sk_live_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: plantilla-recordatorio-es-cl" \
+  -d '{
+    "name": "recordatorio_cita",
+    "language": "es_CL",
+    "category": "UTILITY",
+    "components": [
+      { "type": "BODY", "text": "Hola {{1}}, tu cita es el {{2}}.", "example": { "body_text": [["Ana", "martes 10:00"]] } },
+      { "type": "BUTTONS", "buttons": [{ "type": "QUICK_REPLY", "text": "Confirmar" }] }
+    ]
+  }'
+```
+
+| Campo | Regla |
+|---|---|
+| `name` | Minúsculas, números y `_`. Única por idioma en ese número. |
+| `language` | Código de Meta: `es`, `es_CL`, `es_MX`, `en_US`… |
+| `category` | `UTILITY` (avisos de algo que pidió el cliente), `MARKETING` (promociones) o `AUTHENTICATION` (códigos). |
+| `components` | Formato de Meta tal cual: un `BODY` obligatorio y, si quieres, `HEADER`, `FOOTER` y `BUTTONS`. Si el texto lleva `{{1}}`, Meta pide un `example`. |
+
+Respuesta `201` con `template.status: "PENDING"`. Meta la revisa (de minutos a un día) y te avisa con el webhook `template.status_updated`:
+
+```json
+{
+  "type": "template.status_updated",
+  "data": {
+    "channel": { "id": 2, "type": "whatsapp", "display_name": "Web X · +56 9 7924 0770" },
+    "template": { "id": 14, "name": "recordatorio_cita", "language": "es_CL", "status": "APPROVED", "rejected_reason": null }
+  }
+}
+```
+
+Si la rechaza, `status: "REJECTED"` y el motivo en `rejected_reason`. Meta también puede pausarla (`PAUSED`) o desactivarla (`DISABLED`) si los clientes la reportan.
+
+**Sincronizar.** Si tu usuario crea o edita plantillas fuera de Sinapsa (en el administrador de WhatsApp), `POST /api/v1/channels/2/templates/sync` responde `202` y las trae en segundo plano.
+
+**Borrar.** `DELETE /api/v1/templates/{id}` la borra en Meta y en Sinapsa. Meta no deja volver a usar ese nombre por 30 días.
+
+| Caso | Respuesta |
+|---|---|
+| Ya existe ese nombre en ese idioma | `422` con `template_already_exists`; no se llama a Meta. |
+| Falta el `BODY` | `422` con `missing_body_component`. |
+| Nombre con mayúsculas o espacios, categoría que no existe | `422` con `invalid_request` y el campo en `error.param`. |
+| Meta la rechaza al crearla (formato, falta `example`…) | `422` con `meta_rejected_template` y el motivo de Meta. |
+| Meta no la borra | `502` con `meta_rejected_delete`; sigue existiendo. Reintenta. |
+| El canal es de Instagram o Messenger | `422` con `channel_type_not_supported`. |
+| El número está desconectado (crear o sincronizar) | `422` con `channel_not_connected`. Listar sí funciona. |
+| El canal o la plantilla son de otra cuenta | `404`. |
+| A la clave le falta `templates:read` o `templates:write` | `403` con `missing_scope`. |
+
+## 8. Errores
 
 | HTTP | `code` | Qué hacer |
 |---|---|---|
@@ -241,9 +328,10 @@ Mientras preparas la respuesta, `POST /api/v1/messages/{id}/typing` con el id de
 | 422 | `channel_not_connected` | El número está en `error` o desconectado: que tu usuario lo reconecte. |
 | 422 | `outside_24h_window` | Manda una plantilla. |
 | 422 | `missing_media_link` | Falta el `link` del archivo. |
+| 422 | `template_not_approved` | La plantilla está pendiente, rechazada o pausada. |
 | 422 | `invalid_request` | Falta un campo; `error.param` dice cuál. |
 
-## 8. Todos los casos
+## 9. Todos los casos
 
 **Al conectar**
 
@@ -266,17 +354,19 @@ Mientras preparas la respuesta, `POST /api/v1/messages/{id}/typing` con el id de
 | Meta repite el mismo aviso | No te llega dos veces. |
 | Respondes dentro de 24 horas | `202`, luego `message.sent`, `message.delivered` y `message.read`. |
 | Respondes pasadas 24 horas o a un número que nunca te escribió | `422` con `outside_24h_window`. Usa una plantilla. |
-| Mandas una plantilla que no existe o no está aprobada | `message.failed` con el código de Meta. |
+| Mandas una plantilla que Sinapsa sabe que no está aprobada | `422` con `template_not_approved`. |
+| Mandas una plantilla que Sinapsa no conoce y Meta no tiene aprobada | `message.failed` con el código de Meta. |
+| Meta aprueba, rechaza o pausa una plantilla | `template.status_updated`. |
 | El número no tiene WhatsApp | `message.failed` con `131026`. |
 | Meta rechaza el mensaje (4xx) | `message.failed` al primer intento, sin reintentos. |
 | Meta no responde (5xx o red) | Sinapsa reintenta 4 veces en unos 13 minutos; si sigue fallando, `message.failed` con `send_failed`. |
 | Respondes desde la app de WhatsApp Business del teléfono | Un número dado de alta en la API deja de usarse en la app; responde siempre por Sinapsa. |
 | Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
 
-## 9. Lista para salir a producción
+## 10. Lista para salir a producción
 
 - [ ] Tu webhook verifica la firma y responde en menos de 10 segundos.
 - [ ] Guardas `channel_id` y `contact_id`, y usas `Idempotency-Key` en cada envío.
 - [ ] Tu app muestra "Reconectar WhatsApp Business" cuando el número queda en `error`.
-- [ ] Tienes plantillas aprobadas para escribir fuera de las 24 horas.
+- [ ] Creas las plantillas por API y esperas `template.status_updated` con `APPROVED` antes de usarlas.
 - [ ] Muestras los `message.failed` con su motivo.

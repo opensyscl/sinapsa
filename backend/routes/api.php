@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\PublicIntegrationController;
 use App\Http\Controllers\Api\V1\PublicCommentController;
 use App\Http\Controllers\Api\V1\PublicMentionController;
 use App\Http\Controllers\Api\V1\PublicPublicationController;
+use App\Http\Controllers\Api\V1\PublicTemplateController;
 use App\Http\Controllers\Api\V1\PublicReactionController;
 use App\Http\Controllers\Api\V1\PublicMessageController;
 use App\Http\Controllers\Api\V1\TemplateController;
@@ -184,6 +185,23 @@ Route::middleware(['auth:api-token', 'log.api', 'idempotency'])->prefix('v1')->n
     Route::post('messages/{message}/typing', [PublicMessageController::class, 'typing'])
         ->middleware('scope:messages:write')
         ->name('messages.typing');
+
+    // Plantillas de WhatsApp Business (para escribir pasadas 24 h)
+    Route::get('channels/{channel}/templates', [PublicTemplateController::class, 'index'])
+        ->middleware('scope:templates:read')
+        ->name('templates.index');
+    Route::post('channels/{channel}/templates', [PublicTemplateController::class, 'store'])
+        ->middleware('scope:templates:write')
+        ->name('templates.store');
+    Route::post('channels/{channel}/templates/sync', [PublicTemplateController::class, 'sync'])
+        ->middleware('scope:templates:write')
+        ->name('templates.sync');
+    Route::get('templates/{template}', [PublicTemplateController::class, 'show'])
+        ->middleware('scope:templates:read')
+        ->name('templates.show');
+    Route::delete('templates/{template}', [PublicTemplateController::class, 'destroy'])
+        ->middleware('scope:templates:write')
+        ->name('templates.destroy');
 
     // Comentarios de Instagram
     Route::get('comments', [PublicCommentController::class, 'index'])

@@ -48,7 +48,8 @@ const SCOPE_DEFINITIONS: { value: string; label: string; helper: string }[] = [
   { value: "integrations:write", label: "integrations:write", helper: "Conectar y desconectar integraciones." },
   { value: "calendar:read", label: "calendar:read", helper: "Leer eventos del calendario." },
   { value: "calendar:write", label: "calendar:write", helper: "Crear y editar eventos del calendario." },
-  { value: "templates:read", label: "templates:read", helper: "Listar plantillas WhatsApp." },
+  { value: "templates:read", label: "templates:read", helper: "Listar plantillas de WhatsApp Business." },
+  { value: "templates:write", label: "templates:write", helper: "Crear, sincronizar y borrar plantillas de WhatsApp Business." },
   { value: "webhooks:read", label: "webhooks:read", helper: "Listar webhooks salientes (Fase 6)." },
   { value: "webhooks:write", label: "webhooks:write", helper: "Crear/editar webhooks salientes." },
 ];

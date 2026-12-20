@@ -11,6 +11,7 @@ use App\Exceptions\ApiException;
 use App\Integrations\Google\GoogleOAuthService;
 use App\Integrations\IntegrationType;
 use App\Http\Controllers\Controller;
+use App\Jobs\SyncWaTemplatesJob;
 use App\Http\Resources\ChannelResource;
 use App\Http\Resources\ConnectSessionResource;
 use App\Models\ApiToken;
@@ -188,6 +189,11 @@ class ConnectSessionController extends Controller
             }
             // Si el cliente compartió varios perfiles de Instagram, la sesión apunta al primero.
             $channel = $channels[0];
+
+            // WhatsApp Business: trae las plantillas que ya tenía la cuenta (async, no bloquea)
+            if ($channel->type === ChannelType::WhatsApp->value) {
+                SyncWaTemplatesJob::dispatch($channel->id)->onQueue(config('sinapsa.queues.inbound'));
+            }
 
             $session->forceFill([
                 'status' => ConnectSession::STATUS_COMPLETED,

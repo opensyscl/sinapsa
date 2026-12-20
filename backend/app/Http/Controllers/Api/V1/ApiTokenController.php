@@ -26,7 +26,7 @@ class ApiTokenController extends Controller
         'conversations:read', 'conversations:write',
         'contacts:read', 'contacts:write',
         'channels:read', 'channels:write',
-        'templates:read',
+        'templates:read', 'templates:write',
         'integrations:read', 'integrations:write',
         'calendar:read', 'calendar:write',
         'webhooks:read', 'webhooks:write',

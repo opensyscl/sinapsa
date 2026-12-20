@@ -437,7 +437,7 @@ Worker:
 ### API Tokens del SaaS
 - Formato `sk_live_<32 base62>` / `sk_test_<...>`.
 - **Hash SHA256** en DB. Plaintext solo al crear.
-- Scopes: `messages:read|write`, `conversations:read|write`, `contacts:*`, `channels:read`, `templates:read`, `webhooks:*`.
+- Scopes: `messages:read|write`, `conversations:read|write`, `contacts:*`, `channels:read`, `templates:read|write`, `webhooks:*`.
 - `last_used_at`, expiry opcional 90d.
 - Revoke con un click → invalidar inmediato (cache TTL 30s máx).
 
@@ -574,11 +574,20 @@ DELETE /api/v1/contacts/{id}             (RGPD)
 ```
 
 ### Templates WA
+Panel (Sanctum): `GET|POST /api/templates`, `POST /api/templates/sync`, `DELETE /api/templates/{id}`.
+
+API pública (`PublicTemplateController`, solo canales `whatsapp`):
 ```
-GET    /api/v1/templates?channel_id=ch_xx
-POST   /api/v1/templates
-DELETE /api/v1/templates/{id}
+GET    /api/v1/channels/{id}/templates?status=&language=&name=   templates:read
+GET    /api/v1/templates/{id}                                     templates:read
+POST   /api/v1/channels/{id}/templates                            templates:write  201, PENDING (llama a Meta en la petición)
+POST   /api/v1/channels/{id}/templates/sync                       templates:write  202, SyncWaTemplatesJob
+DELETE /api/v1/templates/{id}                                     templates:write  502 meta_rejected_delete si Meta falla
 ```
+- `components` van a Meta tal cual (`$request->input`, no `validated()`, que recortaría `example` y `buttons`). Un `BODY` obligatorio.
+- Al completar una sesión de conexión de WhatsApp se encola `SyncWaTemplatesJob`.
+- Aprobación, rechazo y pausa llegan por el webhook de Meta `message_template_status_update` y salen como `template.status_updated`.
+- `POST /v1/messages` con `type: template`: si la plantilla está en `wa_templates` y no es `APPROVED`, 422 `template_not_approved`; si no la conocemos, decide Meta.
 
 ### Webhooks salientes
 ```

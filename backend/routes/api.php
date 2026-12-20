@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\PublicTemplateController;
 use App\Http\Controllers\Api\V1\PublicReactionController;
 use App\Http\Controllers\Api\V1\PublicMessageController;
 use App\Http\Controllers\Api\V1\TemplateController;
+use App\Http\Controllers\Api\V1\UploadController;
 use App\Http\Controllers\Api\V1\WebhookEndpointController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Connect\GoogleConnectController;
@@ -60,6 +61,9 @@ Route::middleware('auth:sanctum')->get('/user', fn (Request $r) => $r->user());
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth:sanctum')->prefix('v1')->name('v1.')->group(function () {
+    // Archivos para publicar en Instagram desde el panel (Instagram los baja de una URL pública)
+    Route::post('uploads', [UploadController::class, 'store'])->name('uploads.store');
+
     // Registros (llamadas a la API y webhooks entrantes)
     Route::get('logs/requests', [LogController::class, 'requests'])->name('logs.requests');
     Route::get('logs/webhooks', [LogController::class, 'webhooks'])->name('logs.webhooks');
@@ -173,7 +177,8 @@ Route::get('oauth/instagram/callback', [InstagramConnectController::class, 'call
 | Idempotency-Key opcional en POSTs.
 | Cada endpoint declara el scope mínimo requerido.
 */
-Route::middleware(['auth:api-token', 'log.api', 'idempotency'])->prefix('v1')->name('public.v1.')->group(function () {
+// El panel (Sanctum) también las usa: sección Instagram (comentarios y publicar)
+Route::middleware(['auth:api-token,sanctum', 'log.api', 'idempotency'])->prefix('v1')->name('public.v1.')->group(function () {
     Route::get('messages', [PublicMessageController::class, 'index'])
         ->middleware('scope:messages:read')
         ->name('messages.index');

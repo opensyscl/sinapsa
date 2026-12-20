@@ -496,6 +496,16 @@ GET    /api/v1/me
 GET    /api/v1/workspaces/current
 ```
 
+### Sección Instagram del panel
+`/instagram` en el panel, para la cuenta de Instagram conectada (o la que se elija si hay varias):
+- **Publicaciones:** grilla de `GET /api/v1/channels/{id}/media`; al elegir una, sus métricas (`/media/{media_id}/insights`) y sus comentarios (`GET /api/v1/comments?channel_id&media_id`, cada 5 s) con responder, ocultar o mostrar y borrar. Solo aparecen los comentarios que llegaron por webhook desde que la cuenta está conectada.
+- **Métricas:** `GET /api/v1/channels/{id}/insights` de 7, 14 o 30 días.
+- **Publicar:** foto, carrusel, reel o historia. El archivo se sube con `POST /api/v1/uploads` (solo sesión del panel; JPEG, MP4 o MOV hasta 50 MB; queda en `storage/app/public/uploads/{workspace_id}` y devuelve la URL pública que Instagram baja) y se publica con `POST /api/v1/channels/{id}/publications`. La lista pregunta cada 3 s mientras haya alguna en cola.
+- Las rutas de mensajes, plantillas, comentarios, reacciones, menciones y publicaciones aceptan `sk_` o la sesión del panel (`auth:api-token,sanctum`); el usuario del panel no necesita scopes.
+- Límite de subida de PHP en `backend/public/.user.ini` (50 MB).
+- Si la cuenta no dio el permiso (`config.comments_enabled`, `insights_enabled`, `publish_enabled`), la pestaña pide reconectar.
+- Es también donde se graban los videos de App Review (`docs/APP_REVIEW_INSTAGRAM.md`).
+
 ### API tokens
 ```
 POST   /api/v1/api-tokens                { name, scopes[], expires_at? }   → token (solo aquí)

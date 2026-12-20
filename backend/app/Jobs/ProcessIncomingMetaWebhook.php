@@ -75,6 +75,9 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
             $adapter = $adapters->for($this->channelType);
             $result = $adapter->parseInbound($log->payload);
 
+            // Fuera de la transacción: baja los archivos que WhatsApp manda solo por id (HTTP)
+            $this->downloadedMedia = $this->downloadInboundMedia($channel, $adapter, $result->messages);
+
             DB::transaction(function () use ($result, $channel) {
                 foreach ($result->messages as $msg) {
                     $this->ingestInboundMessage($channel, $msg);
@@ -261,6 +264,46 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
         app(OutboundEventDispatcher::class)->messageReaction($message, $event);
     }
 
+    /** @var array<string, array{url: string, mime: ?string}> archivos bajados, por external_id del mensaje */
+    protected array $downloadedMedia = [];
+
+    /**
+     * WhatsApp manda la multimedia solo con su id: se baja antes de guardar el mensaje para que
+     * message.received ya traiga media.url. Si falla, el mensaje entra igual sin archivo.
+     * Los mensajes que ya teníamos (webhook repetido) no se vuelven a bajar.
+     *
+     * @param  NormalizedMessage[]  $messages
+     */
+    protected function downloadInboundMedia(Channel $channel, $adapter, array $messages): array
+    {
+        if (! method_exists($adapter, 'downloadMedia')) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($messages as $msg) {
+            if (! $msg->external_id || ! $msg->media || $msg->media->url || ! $msg->media->external_id) {
+                continue;
+            }
+            $known = Message::withoutGlobalScopes()
+                ->where('workspace_id', $channel->workspace_id)
+                ->where('external_id', $msg->external_id)
+                ->exists();
+            if ($known) {
+                continue;
+            }
+            try {
+                if ($file = $adapter->downloadMedia($channel, $msg->media->external_id)) {
+                    $out[$msg->external_id] = $file;
+                }
+            } catch (Throwable $e) {
+                Log::warning('meta.media.download_failed', ['message' => $msg->external_id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $out;
+    }
+
     protected function ingestInboundMessage(Channel $channel, NormalizedMessage $msg): void
     {
         $contact = $this->upsertContact($channel, $msg->contact);
@@ -291,8 +334,9 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
             'type' => $msg->type->value,
             'external_id' => $msg->external_id,
             'body' => $msg->body,
-            'media_url' => $msg->media?->url,
-            'media_mime' => $msg->media?->mime_type,
+            'media_url' => $msg->media?->url ?? ($this->downloadedMedia[$msg->external_id]['url'] ?? null),
+            'media_mime' => $msg->media?->mime_type ?? ($this->downloadedMedia[$msg->external_id]['mime'] ?? null),
+            'media_filename' => $msg->media?->filename,
             'quick_reply_payload' => $msg->quick_reply_payload,
             'location' => $msg->location,
             'raw_payload' => $msg->raw,

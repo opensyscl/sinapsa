@@ -157,11 +157,14 @@ class SendOutboundMessage implements ShouldQueue
                 mime_type: $message->media_mime,
                 caption: $message->body,
                 url: $message->media_url,
+                filename: $message->media_filename,
             ) : null,
             template_name: $message->template_name,
             template_language: data_get($message->template_payload, 'language'),
             template_components: data_get($message->template_payload, 'components'),
             quick_replies: $message->quick_replies,
+            interactive_payload: $message->interactive_payload,
+            location: $message->location,
         );
     }
 

@@ -868,6 +868,9 @@
           const url = m.media?.url;
           if (m.type === "audio" && url) return `<audio controls preload="none" src="${esc(url)}"></audio>`;
           if (m.type === "image" && url) return `<img src="${esc(url)}" alt="" style="max-width: 220px; border-radius: 12px; display: block" />${m.body ? esc(m.body) : ""}`;
+          if (m.type === "video" && url) return `<video controls preload="none" src="${esc(url)}" style="max-width: 220px; border-radius: 12px; display: block"></video>${m.body ? esc(m.body) : ""}`;
+          if (m.type === "sticker" && url) return `<img src="${esc(url)}" alt="Sticker" style="width: 120px; display: block" />`;
+          if (m.type === "document" && url) return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(m.media?.filename ?? "Documento")}</a>${m.body ? `<br>${esc(m.body)}` : ""}`;
           if (m.type === "location" && m.location) return `Ubicación: ${esc(m.location.name ?? `${m.location.lat}, ${m.location.lng}`)}`;
           return esc(m.body ?? kindLabel(m));
         };

@@ -22,6 +22,8 @@ class MessageResource extends JsonResource
             'body' => $this->body,
             'media_url' => $this->media_url,
             'media_mime' => $this->media_mime,
+            // Documento: nombre con que lo mandó el contacto o con que lo mandaste
+            'media_filename' => $this->media_filename,
             'template_name' => $this->template_name,
             'template_payload' => $this->template_payload,
             'error_code' => $this->error_code,

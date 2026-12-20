@@ -393,7 +393,7 @@ Los botones desaparecen cuando el contacto toca uno o escribe otra cosa.
 
 **Reglas de Instagram**
 
-- Solo puedes responder a alguien que te escribió en las **últimas 24 horas**. Fuera de esa ventana la API responde `400` con `outside_24h_window`. Instagram no tiene plantillas como WhatsApp.
+- Solo puedes responder a alguien que te escribió en las **últimas 24 horas**. Fuera de esa ventana la API responde `422` con `outside_24h_window`. Instagram no tiene plantillas como WhatsApp.
 - No puedes escribirle primero a alguien: la conversación siempre la empieza el cliente.
 
 **Escribiendo…**
@@ -870,8 +870,8 @@ Todos los errores tienen la misma forma:
 | 401 | `unauthenticated` | Revisa la clave `sk_live_…`. |
 | 403 | `missing_scope` | A la clave le falta un permiso; crea otra con el scope indicado. |
 | 403 | `channel_type_not_allowed` | La sesión no incluía `instagram` en `allowed_channel_types`. |
-| 400 | `channel_not_found` / `contact_not_found` | El id no existe o es de otra cuenta tuya. |
-| 400 | `outside_24h_window` | Espera a que el cliente vuelva a escribir. |
+| 422 | `channel_not_found` / `contact_not_found` | El id no existe o es de otra cuenta tuya. |
+| 422 | `outside_24h_window` | Espera a que el cliente vuelva a escribir. |
 
 **Idempotencia.** Manda siempre `Idempotency-Key` en los `POST`. Si repites la misma llave en 24 horas, recibes la respuesta original y no se envía dos veces.
 
@@ -908,7 +908,7 @@ Todos los errores tienen la misma forma:
 | Etiquetan a la cuenta | `mention.received` (ver sección 10). |
 | Publicas por API | `202` y luego `media.published` o `media.publish_failed` (ver sección 11). |
 | Respondes dentro de 24 horas | `202` y luego `message.sent` (o `message.failed`). |
-| Respondes pasadas 24 horas | `400` con `outside_24h_window`; no se envía. |
+| Respondes pasadas 24 horas | `422` con `outside_24h_window`; no se envía. |
 | Mandas un tipo que Instagram no acepta (documento, plantilla, ubicación…) | `message.failed` con `error_code: "unsupported_message_type"`. Usa `text`, `image`, `video` o `audio`. |
 | Mandas imagen, video o audio sin `link` | `422` con `missing_media_link`. |
 | Mandas botones en algo que no es texto, o en un canal que no es Instagram ni Messenger | `422` con `quick_replies_not_supported`. |

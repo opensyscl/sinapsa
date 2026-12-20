@@ -11,6 +11,10 @@ use App\Channels\Support\MetaGraphClient;
 use App\Channels\Support\MetaSignatureVerifier;
 use App\Models\Channel;
 use App\Models\Message;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class WhatsAppCloudAdapter implements ChannelAdapter
 {
@@ -105,6 +109,51 @@ class WhatsAppCloudAdapter implements ChannelAdapter
             raw_response: $err,
         );
     }
+
+    /**
+     * Multimedia entrante: WhatsApp solo manda el id. Se pide la URL (vence en 5 min y pide token),
+     * se baja el archivo y se guarda en el disco público con un nombre al azar.
+     * Devuelve [url, mime] o null si Meta falla (el mensaje se guarda igual, sin archivo).
+     */
+    public function downloadMedia(Channel $channel, string $mediaId): ?array
+    {
+        $token = $channel->getAccessToken();
+        if (! $token || $mediaId === '') {
+            return null;
+        }
+
+        $meta = $this->graph->withAccessToken($token)->get("/{$mediaId}");
+        $url = data_get($meta->json(), 'url');
+        if (! $meta->successful() || ! $url) {
+            Log::warning('meta.media.lookup_failed', ['media_id' => $mediaId, 'status' => $meta->status(), 'body' => $meta->json()]);
+
+            return null;
+        }
+
+        $file = Http::withToken($token)->timeout(60)->get($url);
+        if (! $file->successful()) {
+            Log::warning('meta.media.download_failed', ['media_id' => $mediaId, 'status' => $file->status()]);
+
+            return null;
+        }
+
+        $mime = data_get($meta->json(), 'mime_type') ?: $file->header('Content-Type');
+        $ext = self::EXTENSIONS[strtok((string) $mime, ';')] ?? 'bin';
+        $path = "media/{$channel->workspace_id}/" . Str::random(40) . ".{$ext}";
+        Storage::disk('public')->put($path, $file->body());
+
+        return ['url' => Storage::disk('public')->url($path), 'mime' => $mime ? strtok((string) $mime, ';') : null];
+    }
+
+    private const EXTENSIONS = [
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
+        'audio/ogg' => 'ogg', 'audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'audio/aac' => 'aac', 'audio/amr' => 'amr',
+        'video/mp4' => 'mp4', 'video/3gpp' => '3gp',
+        'application/pdf' => 'pdf', 'text/plain' => 'txt',
+        'application/msword' => 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.ms-excel' => 'xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.ms-powerpoint' => 'ppt', 'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+    ];
 
     public function sendTyping(Channel $channel, Message $inbound): SendResult
     {

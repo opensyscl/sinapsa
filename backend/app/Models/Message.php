@@ -43,11 +43,13 @@ class Message extends Model
         'reactions',
         'quick_replies', 'quick_reply_payload',
         'location',
+        'interactive_payload', 'media_filename',
     ];
 
     protected $casts = [
         'quick_replies' => 'array',
         'location' => 'array',
+        'interactive_payload' => 'array',
         'template_payload' => 'array',
         'reactions' => 'array',
         'raw_payload' => 'array',

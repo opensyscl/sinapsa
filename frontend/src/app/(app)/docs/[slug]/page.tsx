@@ -12,6 +12,10 @@ const DOC_INDEX: Record<string, { file: string; title: string }> = {
     file: "integracion-instagram.md",
     title: "Integrar Instagram en tu app",
   },
+  "integracion-whatsapp-business": {
+    file: "integracion-whatsapp-business.md",
+    title: "Integrar WhatsApp Business en tu app",
+  },
   "meta-setup": {
     file: "META_SETUP.md",
     title: "Manual Meta para Sinapsa",

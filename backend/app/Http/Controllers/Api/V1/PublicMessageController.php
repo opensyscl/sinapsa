@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Validator;
  * Body discriminado por `type`:
  *   - text:        { type:"text", text:{ body:"..." } }
  *   - template:    { type:"template", template:{ name, language, components[] } }
- *   - image/document/audio/video: { type:"image", image:{ link?|id?, caption? } }
+ *   - image/document/audio/video: { type:"image", image:{ link, caption? } }
  *   - interactive: { type:"interactive", interactive:{...payload Meta...} }
  *   - location:    { type:"location", location:{ lat, lng, name?, address? } }
  *
@@ -67,7 +67,16 @@ class PublicMessageController extends Controller
             'client_idempotency_key' => $request->header('Idempotency-Key'),
             'body' => data_get($payload, 'text.body')
                 ?? data_get($payload, 'image.caption')
+                ?? data_get($payload, 'video.caption')
                 ?? data_get($payload, 'document.caption'),
+            'media_filename' => data_get($payload, 'document.filename'),
+            'interactive_payload' => $type === MessageType::Interactive ? (array) $request->input('interactive') : null, // validated() solo trae interactive.type
+            'location' => $type === MessageType::Location ? array_filter([
+                'lat' => (float) $payload['location']['lat'],
+                'lng' => (float) $payload['location']['lng'],
+                'name' => $payload['location']['name'] ?? null,
+                'address' => $payload['location']['address'] ?? null,
+            ], fn ($v) => $v !== null) : null,
             'media_url' => data_get($payload, 'image.link')
                 ?? data_get($payload, 'document.link')
                 ?? data_get($payload, 'audio.link')
@@ -185,18 +194,15 @@ class PublicMessageController extends Controller
             'template.language' => ['nullable', 'string'],
             'template.components' => ['nullable', 'array'],
             'image.link' => ['nullable', 'url'],
-            'image.id' => ['nullable', 'string'],
             'image.caption' => ['nullable', 'string', 'max:1024'],
             'document.link' => ['nullable', 'url'],
-            'document.id' => ['nullable', 'string'],
             'document.caption' => ['nullable', 'string', 'max:1024'],
             'document.filename' => ['nullable', 'string', 'max:255'],
             'audio.link' => ['nullable', 'url'],
-            'audio.id' => ['nullable', 'string'],
             'video.link' => ['nullable', 'url'],
-            'video.id' => ['nullable', 'string'],
             'video.caption' => ['nullable', 'string', 'max:1024'],
-            'interactive' => ['nullable', 'array'],
+            'interactive' => ['required_if:type,interactive', 'array'],
+            'interactive.type' => ['required_if:type,interactive', 'string'],
             'location.lat' => ['required_if:type,location', 'numeric'],
             'location.lng' => ['required_if:type,location', 'numeric'],
             'location.name' => ['nullable', 'string'],
@@ -231,7 +237,7 @@ class PublicMessageController extends Controller
     /**
      * Lo que el canal no puede mandar se rechaza antes de encolar:
      *  - quick_replies: solo Instagram y Messenger, y solo con type=text.
-     *  - Instagram y Messenger mandan archivos por URL (`{type}.link`), no por id de media.
+     *  - Los archivos van por URL pública (`{type}.link`) en todos los canales.
      */
     protected function enforceChannelSupport(Channel $channel, MessageType $type, array $payload): void
     {
@@ -246,8 +252,9 @@ class PublicMessageController extends Controller
             }
         }
 
+        // Sinapsa no sube archivos a Meta: en todos los canales van por URL pública
         $mediaKey = $type->value;
-        if ($metaDm && in_array($type, [MessageType::Image, MessageType::Video, MessageType::Audio, MessageType::Document], true)
+        if (in_array($type, [MessageType::Image, MessageType::Video, MessageType::Audio, MessageType::Document], true)
             && empty(data_get($payload, "{$mediaKey}.link"))) {
             throw ApiException::invalidRequest('missing_media_link', "{$mediaKey}.link is required: this channel sends files by public URL.", "{$mediaKey}.link");
         }
@@ -382,6 +389,7 @@ class PublicMessageController extends Controller
             'media' => $m->media_url ? [
                 'url' => $m->media_url,
                 'mime_type' => $m->media_mime,
+                'filename' => $m->media_filename,
             ] : null,
             'template' => $m->template_name ? [
                 'name' => $m->template_name,

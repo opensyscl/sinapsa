@@ -64,7 +64,8 @@ class MetaEmbeddedSignupService
         $this->registerPhoneNumber($systemToken, $phoneNumberId);
         $this->subscribeWebhooks($systemToken, $wabaId);
 
-        // 5) crear/actualizar Channel
+        // 5) crear/actualizar Channel, con el nombre verificado y el número como nombre visible
+        $displayName ??= $this->phoneLabel($systemToken, $phoneNumberId);
         $channel = Channel::withoutGlobalScopes()->updateOrCreate(
             [
                 'workspace_id' => $workspaceId,
@@ -90,6 +91,20 @@ class MetaEmbeddedSignupService
         $channel->save();
 
         return $channel;
+    }
+
+    /** "Web X · +56 9 7924 0770" desde Meta; null si Meta no responde (queda "WhatsApp {id}"). */
+    protected function phoneLabel(string $token, string $phoneNumberId): ?string
+    {
+        try {
+            $r = $this->graph->withAccessToken($token)
+                ->get("/{$phoneNumberId}", ['fields' => 'verified_name,display_phone_number']);
+        } catch (\Throwable) {
+            return null;
+        }
+        $parts = array_filter([data_get($r->json(), 'verified_name'), data_get($r->json(), 'display_phone_number')]);
+
+        return $r->successful() && $parts ? implode(' · ', $parts) : null;
     }
 
     /**

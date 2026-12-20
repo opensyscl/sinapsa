@@ -13,7 +13,9 @@ use App\Models\WebhookInboundLog;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** Recibir mensajes de WhatsApp: webhook de Meta, guardado y aviso al integrador. */
@@ -208,6 +210,8 @@ class WhatsAppInboundTest extends TestCase
 
     public function test_media_types_keep_caption_and_mime(): void
     {
+        Storage::fake('public');
+        Http::fake(['*' => Http::response(['error' => ['message' => 'no']], 404)]); // sin archivo: el mensaje entra igual
         $this->process($this->payload([
             $this->msg('image', ['image' => ['id' => 'M1', 'mime_type' => 'image/jpeg', 'caption' => 'El salón']], 'wamid.1'),
             $this->msg('audio', ['audio' => ['id' => 'M2', 'mime_type' => 'audio/ogg; codecs=opus', 'voice' => true]], 'wamid.2'),
@@ -226,6 +230,61 @@ class WhatsAppInboundTest extends TestCase
         // Una sola conversación y un solo contacto para los 5
         $this->assertSame(1, Conversation::withoutGlobalScopes()->count());
         $this->assertSame(5, Conversation::withoutGlobalScopes()->sole()->unread_count);
+    }
+
+    public function test_inbound_media_is_downloaded_and_url_goes_in_the_webhook(): void
+    {
+        Storage::fake('public');
+        Http::fake([
+            '*/M1' => Http::response(['url' => 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=M1', 'mime_type' => 'image/jpeg']),
+            'lookaside.fbsbx.com/*' => Http::response('JPEGDATA', 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+
+        $this->process($this->payload([$this->msg('image', ['image' => ['id' => 'M1', 'mime_type' => 'image/jpeg', 'caption' => 'El salón']], 'wamid.1')]));
+
+        $message = Message::withoutGlobalScopes()->sole();
+        $this->assertSame('image/jpeg', $message->media_mime);
+        $this->assertMatchesRegularExpression('#/storage/media/' . $this->workspace->id . '/[A-Za-z0-9]{40}\.jpg$#', $message->media_url);
+        $path = 'media/' . $this->workspace->id . '/' . basename($message->media_url);
+        Storage::disk('public')->assertExists($path);
+        $this->assertSame('JPEGDATA', Storage::disk('public')->get($path));
+        $this->assertSame($message->media_url, data_get($this->events()->sole()->payload, 'data.message.media_url'));
+        // La descarga lleva el token del canal
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'lookaside') && $r->hasHeader('Authorization', 'Bearer tok'));
+    }
+
+    public function test_media_download_failure_still_saves_the_message(): void
+    {
+        Storage::fake('public');
+        Http::fake([
+            '*/M1' => Http::response(['url' => 'https://lookaside.fbsbx.com/x'], 200),
+            'lookaside.fbsbx.com/*' => Http::response('', 403),
+        ]);
+
+        $this->process($this->payload([$this->msg('audio', ['audio' => ['id' => 'M1', 'mime_type' => 'audio/ogg; codecs=opus']], 'wamid.1')]));
+
+        $message = Message::withoutGlobalScopes()->sole();
+        $this->assertNull($message->media_url);
+        $this->assertSame('audio/ogg; codecs=opus', $message->media_mime);
+        $this->assertCount(1, $this->events());
+        $this->assertEmpty(Storage::disk('public')->allFiles());
+    }
+
+    public function test_repeated_webhook_does_not_download_again(): void
+    {
+        Storage::fake('public');
+        Http::fake([
+            '*/M1' => Http::response(['url' => 'https://lookaside.fbsbx.com/x', 'mime_type' => 'video/mp4']),
+            'lookaside.fbsbx.com/*' => Http::response('MP4', 200),
+        ]);
+        $payload = $this->payload([$this->msg('video', ['video' => ['id' => 'M1', 'mime_type' => 'video/mp4']], 'wamid.1')]);
+
+        $this->process($payload);
+        $this->process($payload);
+
+        Http::assertSentCount(2); // id → URL y el archivo, una sola vez
+        $this->assertCount(1, Storage::disk('public')->allFiles());
+        $this->assertStringEndsWith('.mp4', Message::withoutGlobalScopes()->sole()->media_url);
     }
 
     public function test_location_is_saved_and_notified(): void

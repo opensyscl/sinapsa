@@ -12,6 +12,13 @@ const DOCS = [
     minutes: 12,
   },
   {
+    slug: "integracion-whatsapp-business",
+    title: "Integrar WhatsApp Business en tu app",
+    description:
+      "Conecta los números de WhatsApp Business de tus usuarios, recibe sus mensajes con fotos y audios por webhook y respóndelos por API, con plantillas fuera de las 24 horas.",
+    minutes: 12,
+  },
+  {
     slug: "meta-setup",
     title: "Manual Meta para Sinapsa",
     description:

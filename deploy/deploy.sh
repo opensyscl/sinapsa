@@ -20,7 +20,7 @@ rsync -az --delete \
   --exclude 'vendor/' --exclude '.env' --exclude '.env.*' \
   --exclude 'storage/logs/*' --exclude 'storage/framework/cache/data/*' \
   --exclude 'storage/framework/sessions/*' --exclude 'storage/framework/views/*' \
-  --exclude 'storage/app/*' --exclude 'database/database.sqlite' \
+  --exclude 'storage/app/*' --exclude 'public/storage' --exclude 'database/database.sqlite' \
   backend docker docker-compose.prod.yml deploy "$HOST:$DIR/"
 rsync -az --delete --exclude '.env*' demo/saas-x/ "$HOST:$DIR/demo/saas-x/"
 
@@ -32,6 +32,7 @@ ssh "$HOST" "set -e; cd $DIR
   \$C up -d postgres redis php
   \$C exec -T php composer install --no-dev --optimize-autoloader --no-interaction
   \$C exec -T php php artisan migrate --force
+  \$C exec -T php php artisan storage:link --force
   \$C exec -T php php artisan optimize
   \$C up -d --force-recreate
   \$C exec -T php php artisan horizon:terminate || true"

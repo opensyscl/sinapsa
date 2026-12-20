@@ -23,12 +23,20 @@ const schema = z.object({
   name: z.string().min(2, "Nombre muy corto").max(120),
   scopes: z.array(z.string()).min(1, "Elige al menos un scope"),
   mode: z.enum(["live", "test"]),
+  expires_in: z.enum(["never", "30", "90", "365"]),
 });
+
+const EXPIRY_OPTIONS = [
+  { value: "never", label: "Nunca" },
+  { value: "30", label: "30 días" },
+  { value: "90", label: "90 días" },
+  { value: "365", label: "1 año" },
+] as const;
 
 type FormData = z.output<typeof schema>;
 
-const SCOPE_DEFINITIONS: { value: string; label: string; helper: string }[] = [
-  { value: "*", label: "Acceso completo (*)", helper: "Permite todo. Usar con cuidado — solo para integraciones internas." },
+export const SCOPE_DEFINITIONS: { value: string; label: string; helper: string }[] = [
+  { value: "*", label: "Acceso completo (*)", helper: "Permite todo. Úsalo solo para integraciones internas." },
   { value: "messages:read", label: "messages:read", helper: "Leer mensajes y conversaciones." },
   { value: "messages:write", label: "messages:write", helper: "Enviar mensajes (texto, plantillas, media)." },
   { value: "comments:read", label: "comments:read", helper: "Leer comentarios de Instagram." },
@@ -71,6 +79,7 @@ export function CreateTokenDialog({
       name: "",
       scopes: ["messages:read", "messages:write", "conversations:read"],
       mode: "live",
+      expires_in: "never",
     },
   });
 
@@ -97,8 +106,11 @@ export function CreateTokenDialog({
     }
   };
 
-  const onSubmit = (data: FormData) =>
-    create.mutate(data, {
+  const onSubmit = ({ expires_in, ...data }: FormData) =>
+    create.mutate({
+      ...data,
+      expires_at: expires_in === "never" ? undefined : new Date(Date.now() + Number(expires_in) * 86_400_000).toISOString(),
+    }, {
       onSuccess: (result) => setPlainToken(result.plain_token),
       onError: (err) => {
         const e = err as { response?: { data?: { message?: string } } };
@@ -125,7 +137,7 @@ export function CreateTokenDialog({
             <DialogTitle>Crear API token</DialogTitle>
             <DialogDescription>
               Los tokens permiten a tu CRM, bot o n8n autenticarse contra Sinapsa. El token
-              completo se mostrará UNA SOLA VEZ tras crearlo — copia y guárdalo seguro.
+              completo se mostrará UNA SOLA VEZ tras crearlo: cópialo y guárdalo seguro.
             </DialogDescription>
           </DialogHeader>
 
@@ -162,6 +174,26 @@ export function CreateTokenDialog({
                 Test tokens tienen el mismo poder que live, pero sirven para distinguir
                 tráfico de pruebas en logs y métricas.
               </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Caduca</Label>
+              <div className="flex gap-2">
+                {EXPIRY_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => form.setValue("expires_in", o.value)}
+                    className={`flex-1 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                      form.watch("expires_in") === o.value
+                        ? "bg-foreground text-background"
+                        : "bg-muted text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -213,7 +245,7 @@ export function CreateTokenDialog({
               <DialogTitle>Tu token está listo</DialogTitle>
             </div>
             <DialogDescription>
-              Cópialo ahora. <strong>No volverá a mostrarse</strong> — si lo pierdes
+              Cópialo ahora. <strong>No volverá a mostrarse</strong>. Si lo pierdes
               tendrás que crear uno nuevo.
             </DialogDescription>
           </DialogHeader>
@@ -237,15 +269,15 @@ export function CreateTokenDialog({
                 Empieza a usarlo
               </p>
               <pre className="text-xs whitespace-pre-wrap break-all">
-{`curl -X POST https://api.sinapsa.app/api/v1/messages \\
+{`curl -X POST https://api.sinapsahq.com/api/v1/messages \\
   -H "Authorization: Bearer ${plainToken}" \\
   -H "Idempotency-Key: $(uuidgen)" \\
   -H "Content-Type: application/json" \\
   -d '{
     "channel_id": 1,
-    "to": { "phone": "+34666123456" },
-    "type": "template",
-    "template": { "name": "hello_world", "language": "en_US" }
+    "to": { "contact_id": 1 },
+    "type": "text",
+    "text": { "body": "Hola desde mi app" }
   }'`}
               </pre>
             </div>

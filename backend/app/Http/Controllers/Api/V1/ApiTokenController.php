@@ -37,6 +37,7 @@ class ApiTokenController extends Controller
         $tokens = ApiToken::query()
             ->where('workspace_id', $request->user()->workspace_id)
             ->with('createdBy')
+            ->withCount(['requestLogs as calls_30d' => fn ($q) => $q->where('created_at', '>=', now()->subDays(30))])
             ->orderByDesc('created_at')
             ->get();
 
@@ -71,6 +72,25 @@ class ApiTokenController extends Controller
             'plain_token' => $issued['plain'],
             'token' => new ApiTokenResource($issued['token']->load('createdBy')),
         ], 201);
+    }
+
+    /**
+     * Cambiar nombre o permisos. La clave sigue siendo la misma; una revocada no se edita.
+     */
+    public function update(Request $request, ApiToken $apiToken): JsonResponse
+    {
+        abort_if($apiToken->workspace_id !== $request->user()->workspace_id, 404);
+        abort_if($apiToken->isRevoked(), 422, 'Esta clave está revocada y ya no se puede editar.');
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'scopes' => ['sometimes', 'required', 'array', 'min:1'],
+            'scopes.*' => ['string', Rule::in(self::AVAILABLE_SCOPES)],
+        ]);
+
+        $apiToken->fill($data)->save();
+
+        return response()->json(['token' => new ApiTokenResource($apiToken->load('createdBy'))]);
     }
 
     public function destroy(Request $request, ApiToken $apiToken): JsonResponse

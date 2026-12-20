@@ -11,102 +11,194 @@ import {
   Copy01Icon,
   ConnectIcon,
   Mailbox01Icon,
+  Search01Icon,
+  PencilEdit02Icon,
+  ArrowDown01Icon,
+  ArrowUp01Icon,
 } from "@hugeicons/core-free-icons";
 import dayjs from "dayjs";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
-import {
-  useApiTokens,
-  useRevokeApiToken,
-  type ApiToken,
-} from "@/lib/queries/api-tokens";
+import { useApiTokens, type ApiToken } from "@/lib/queries/api-tokens";
 import {
   useWebhookEndpoints,
   useDeleteWebhook,
   type WebhookEndpoint,
 } from "@/lib/queries/webhooks";
 import { CreateTokenDialog } from "@/components/developers/CreateTokenDialog";
+import { EditTokenDialog } from "@/components/developers/EditTokenDialog";
 import { CreateWebhookDialog } from "@/components/developers/CreateWebhookDialog";
 import { WebhookDeliveriesDialog } from "@/components/developers/WebhookDeliveriesDialog";
 
-function TokenRow({ token }: { token: ApiToken }) {
-  const revoke = useRevokeApiToken();
-  return (
-    <tr className={cn(token.is_revoked && "text-muted-foreground")}>
-      <td className="max-w-0 py-3 pr-4">
-        <div className="truncate font-medium text-foreground">{token.name}</div>
-        <code className="block truncate text-xs text-muted-foreground">{token.prefix}…</code>
-      </td>
-      <td className="hidden py-3 pr-4 lg:table-cell">
-        <div className="flex flex-wrap gap-1">
-          {token.scopes.map((s) => (
-            <code key={s} className="rounded-md bg-accent px-1.5 py-0.5 text-xs">
-              {s}
-            </code>
-          ))}
-        </div>
-      </td>
-      <td className="hidden py-3 pr-4 text-muted-foreground md:table-cell">
-        <div className="tabular-nums">{dayjs(token.created_at).format("DD/MM/YYYY")}</div>
-        {token.created_by && <div className="truncate text-xs">{token.created_by.name}</div>}
-      </td>
-      <td className="hidden py-3 pr-4 tabular-nums text-muted-foreground sm:table-cell">
-        {token.last_used_at ? dayjs(token.last_used_at).format("DD/MM HH:mm") : "Nunca"}
-      </td>
-      <td className="py-3 pr-4">
-        {token.is_revoked ? (
-          <Badge tone="destructive">Revocado</Badge>
-        ) : (
-          <Badge tone={token.mode === "live" ? "positive" : "outline"}>{token.mode === "live" ? "Activo" : "Prueba"}</Badge>
-        )}
-      </td>
-      <td className="py-3 text-right">
-        {!token.is_revoked && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (!confirm(`¿Revocar "${token.name}"? Las llamadas con este token van a responder 401.`)) return;
-              revoke.mutate(token.id, {
-                onSuccess: () => toast.success("Token revocado"),
-              });
-            }}
-            disabled={revoke.isPending}
-          >
-            <HugeiconsIcon icon={Cancel01Icon} size={14} />
-            Revocar
-          </Button>
-        )}
-      </td>
-    </tr>
+function copyText(text: string, what: string) {
+  navigator.clipboard.writeText(text).then(
+    () => toast.success(`${what} copiado`),
+    () => toast.error("No se pudo copiar"),
   );
 }
 
-function TokensTable({ tokens }: { tokens: ApiToken[] }) {
-  // Los activos primero; los revocados quedan abajo como historial
-  const sorted = [...tokens].sort((a, b) => Number(a.is_revoked) - Number(b.is_revoked));
+// "1 dic 2026", en español sin cargar locales de dayjs
+const date = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }).replace(".", "") : "Nunca";
+
+function tokenStatus(t: ApiToken): { label: string; tone: "positive" | "destructive" | "neutral" | "outline" } {
+  if (t.is_revoked) return { label: "Revocada", tone: "neutral" };
+  if (t.is_expired) return { label: "Caducada", tone: "destructive" };
+  if (t.mode === "test") return { label: "Prueba", tone: "outline" };
+  return { label: "Activa", tone: "positive" };
+}
+
+function permissionsLabel(scopes: string[]) {
+  if (scopes.includes("*")) return "Todos";
+  return scopes.length === 1 ? scopes[0] : `${scopes.length} permisos`;
+}
+
+type SortKey = "created_at" | "last_used_at" | "calls_30d";
+
+function SortHeader({
+  label,
+  k,
+  sort,
+  onSort,
+  className,
+}: {
+  label: string;
+  k: SortKey;
+  sort: { key: SortKey; desc: boolean };
+  onSort: (k: SortKey) => void;
+  className?: string;
+}) {
+  const on = sort.key === k;
   return (
-    <Card className="overflow-hidden px-5">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="h-10 pr-4 font-medium">Nombre</th>
-            <th className="hidden h-10 pr-4 font-medium lg:table-cell">Permisos</th>
-            <th className="hidden h-10 pr-4 font-medium md:table-cell">Creado</th>
-            <th className="hidden h-10 pr-4 font-medium sm:table-cell">Último uso</th>
-            <th className="h-10 pr-4 font-medium">Estado</th>
-            <th className="h-10" />
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-rule">
-          {sorted.map((t) => (
-            <TokenRow key={t.id} token={t} />
-          ))}
-        </tbody>
-      </table>
-    </Card>
+    <th className={cn("h-11 pr-4 font-medium", className)}>
+      <button type="button" onClick={() => onSort(k)} className={cn("inline-flex items-center gap-1 hover:text-foreground", on && "text-foreground")}>
+        {label}
+        <HugeiconsIcon icon={on && !sort.desc ? ArrowUp01Icon : ArrowDown01Icon} size={12} className={on ? "" : "opacity-40"} />
+      </button>
+    </th>
+  );
+}
+
+function TokensTable({ tokens, onEdit }: { tokens: ApiToken[]; onEdit: (t: ApiToken) => void }) {
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "created_at", desc: true });
+
+  const q = query.trim().toLowerCase();
+  const rows = tokens
+    .filter((t) => !q || [t.name, t.public_id ?? "", t.prefix, t.last_four ?? "", t.created_by?.name ?? ""].some((v) => v.toLowerCase().includes(q)))
+    .sort((a, b) => {
+      // Las revocadas siempre al final, como historial
+      if (a.is_revoked !== b.is_revoked) return Number(a.is_revoked) - Number(b.is_revoked);
+      const va = sort.key === "calls_30d" ? (a.calls_30d ?? 0) : a[sort.key] ? Date.parse(a[sort.key] as string) : 0;
+      const vb = sort.key === "calls_30d" ? (b.calls_30d ?? 0) : b[sort.key] ? Date.parse(b[sort.key] as string) : 0;
+      return sort.desc ? vb - va : va - vb;
+    });
+  const onSort = (k: SortKey) => setSort((s) => ({ key: k, desc: s.key === k ? !s.desc : true }));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex h-9 w-full max-w-xs items-center gap-2 rounded-xl bg-muted px-3 text-sm">
+          <HugeiconsIcon icon={Search01Icon} size={14} className="text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por nombre, ID o clave"
+            className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+        <span className="text-sm text-muted-foreground tabular-nums">
+          {rows.length} {rows.length === 1 ? "resultado" : "resultados"}
+        </span>
+      </div>
+
+      <Card className="overflow-x-auto px-5">
+        <table className="w-full min-w-[1000px] text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground">
+              <th className="h-11 pr-4 font-medium">Nombre</th>
+              <th className="h-11 pr-4 font-medium">Estado</th>
+              <th className="h-11 pr-4 font-medium">ID</th>
+              <th className="h-11 pr-4 font-medium">Clave</th>
+              <SortHeader label="Creada" k="created_at" sort={sort} onSort={onSort} />
+              <th className="h-11 pr-4 font-medium">Caduca</th>
+              <SortHeader label="Último uso" k="last_used_at" sort={sort} onSort={onSort} />
+              <th className="h-11 pr-4 font-medium">Creada por</th>
+              <th className="h-11 pr-4 font-medium">Permisos</th>
+              <SortHeader label="Llamadas 30 días" k="calls_30d" sort={sort} onSort={onSort} className="text-right" />
+              <th className="h-11 w-10" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-rule">
+            {rows.map((t) => {
+              const st = tokenStatus(t);
+              const off = t.is_revoked;
+              return (
+                <tr key={t.id} className={cn(off && "text-muted-foreground")}>
+                  <td className="max-w-[200px] py-3 pr-4">
+                    <div className={cn("truncate", !off && "text-foreground")}>{t.name}</div>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                  </td>
+                  <td className="py-3 pr-4">
+                    {t.public_id ? (
+                      <button
+                        type="button"
+                        onClick={() => copyText(t.public_id!, "ID")}
+                        className="inline-flex items-center gap-1.5 hover:text-foreground"
+                        aria-label={`Copiar ID ${t.public_id}`}
+                      >
+                        <code className="text-xs">{t.public_id}</code>
+                        <HugeiconsIcon icon={Copy01Icon} size={12} className="text-muted-foreground" />
+                      </button>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </td>
+                  <td className="py-3 pr-4">
+                    <code className="text-xs">
+                      {t.last_four ? `${t.prefix.slice(0, 8)}…${t.last_four}` : `${t.prefix}…`}
+                    </code>
+                  </td>
+                  <td className="py-3 pr-4 tabular-nums">{date(t.created_at)}</td>
+                  <td className={cn("py-3 pr-4 tabular-nums", t.is_expired && !off && "text-destructive")}>{date(t.expires_at)}</td>
+                  <td className="py-3 pr-4 tabular-nums">{date(t.last_used_at)}</td>
+                  <td className="max-w-[160px] py-3 pr-4">
+                    <div className="truncate">{t.created_by?.name ?? "-"}</div>
+                  </td>
+                  <td className="py-3 pr-4" title={t.scopes.join("\n")}>
+                    {permissionsLabel(t.scopes)}
+                  </td>
+                  <td className="py-3 pr-4 text-right tabular-nums">{(t.calls_30d ?? 0).toLocaleString("es")}</td>
+                  <td className="py-3 text-right">
+                    {!off && (
+                      <button
+                        type="button"
+                        onClick={() => onEdit(t)}
+                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                        aria-label={`Editar ${t.name}`}
+                      >
+                        <HugeiconsIcon icon={PencilEdit02Icon} size={16} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {!rows.length && (
+              <tr>
+                <td colSpan={11} className="py-8 text-center text-muted-foreground">
+                  Ninguna clave coincide con «{query}».
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    </div>
   );
 }
 
@@ -232,6 +324,7 @@ export default function DevelopersPage() {
   const [openCreateToken, setOpenCreateToken] = useState(false);
   const [openCreateWebhook, setOpenCreateWebhook] = useState(false);
   const [deliveriesFor, setDeliveriesFor] = useState<WebhookEndpoint | null>(null);
+  const [editing, setEditing] = useState<ApiToken | null>(null);
   const tokens = useApiTokens();
   const webhooks = useWebhookEndpoints();
 
@@ -313,7 +406,7 @@ export default function DevelopersPage() {
               </CardHeader>
             </Card>
           )}
-          {!!tokens.data?.data.length && <TokensTable tokens={tokens.data.data} />}
+          {!!tokens.data?.data.length && <TokensTable tokens={tokens.data.data} onEdit={setEditing} />}
           <CurlSnippet />
         </div>
       )}
@@ -349,6 +442,7 @@ export default function DevelopersPage() {
       )}
 
       <CreateTokenDialog open={openCreateToken} onClose={() => setOpenCreateToken(false)} />
+      <EditTokenDialog token={editing} onClose={() => setEditing(null)} />
       <CreateWebhookDialog open={openCreateWebhook} onClose={() => setOpenCreateWebhook(false)} />
       <WebhookDeliveriesDialog
         open={!!deliveriesFor}

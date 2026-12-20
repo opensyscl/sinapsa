@@ -91,6 +91,7 @@ Route::middleware('auth:sanctum')->prefix('v1')->name('v1.')->group(function () 
     Route::prefix('api-tokens')->name('api_tokens.')->group(function () {
         Route::get('/', [ApiTokenController::class, 'index'])->name('index');
         Route::post('/', [ApiTokenController::class, 'store'])->name('store');
+        Route::patch('{apiToken}', [ApiTokenController::class, 'update'])->name('update');
         Route::delete('{apiToken}', [ApiTokenController::class, 'destroy'])->name('destroy');
     });
 

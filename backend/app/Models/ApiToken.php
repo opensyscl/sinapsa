@@ -7,6 +7,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
@@ -28,7 +29,7 @@ class ApiToken extends Model implements Authenticatable
 
     protected $fillable = [
         'workspace_id', 'created_by_user_id',
-        'name', 'prefix', 'token_hash',
+        'name', 'prefix', 'token_hash', 'public_id', 'last_four',
         'scopes', 'mode',
         'last_used_at', 'last_used_ip', 'expires_at', 'revoked_at',
     ];
@@ -68,6 +69,11 @@ class ApiToken extends Model implements Authenticatable
         return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
+    public function requestLogs(): HasMany
+    {
+        return $this->hasMany(ApiRequestLog::class);
+    }
+
     // ─────────────────────────────────────────────────────────────
     // Generación y verificación
     // ─────────────────────────────────────────────────────────────
@@ -100,6 +106,8 @@ class ApiToken extends Model implements Authenticatable
             'name' => $name,
             'prefix' => $prefix,
             'token_hash' => $hash,
+            'public_id' => 'key_' . Str::random(16),
+            'last_four' => substr($plain, -4),
             'scopes' => $scopes,
             'mode' => $mode,
             'expires_at' => $expiresAt,

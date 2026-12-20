@@ -5,7 +5,9 @@ export type ApiToken = {
   id: number;
   workspace_id: number;
   name: string;
+  public_id: string | null;
   prefix: string;
+  last_four: string | null;
   scopes: string[];
   mode: "live" | "test";
   last_used_at: string | null;
@@ -13,6 +15,8 @@ export type ApiToken = {
   expires_at: string | null;
   revoked_at: string | null;
   is_revoked: boolean;
+  is_expired: boolean;
+  calls_30d?: number;
   created_at: string;
   created_by?: { id: number; name: string; email: string };
 };
@@ -63,6 +67,19 @@ export function useRevokeApiToken() {
   return useMutation({
     mutationFn: async (id: number) => {
       await api.delete(`/api/v1/api-tokens/${id}`);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: apiTokenKeys.all }),
+  });
+}
+
+export type UpdateApiTokenInput = { id: number; name?: string; scopes?: string[] };
+
+export function useUpdateApiToken() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...input }: UpdateApiTokenInput) => {
+      const { data } = await api.patch<{ token: ApiToken }>(`/api/v1/api-tokens/${id}`, input);
+      return data.token;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: apiTokenKeys.all }),
   });

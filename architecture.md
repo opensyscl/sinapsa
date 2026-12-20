@@ -230,7 +230,9 @@ workspaces (id, slug UNIQUE, name, status, plan_code,
 users (id, workspace_id NULL, email UNIQUE, password, name, role, ...)
 memberships (id, workspace_id, user_id, role)
 api_tokens (id, workspace_id, name, token_hash, prefix, scopes JSONB,
-            last_used_at, expires_at, created_by_user_id)
+            public_id UNIQUE ('key_' + 16, se puede mostrar y copiar),
+            last_four (últimos 4 de la clave, para mostrar 'sk_live_…abcd'),
+            last_used_at, expires_at, revoked_at, created_by_user_id)
 
 -- CHANNELS
 channels (id, workspace_id, type ENUM('whatsapp','instagram','messenger'),
@@ -496,10 +498,12 @@ GET    /api/v1/workspaces/current
 
 ### API tokens
 ```
-POST   /api/v1/api-tokens                { name, scopes[] }   → token (solo aquí)
-GET    /api/v1/api-tokens
-DELETE /api/v1/api-tokens/{id}
+POST   /api/v1/api-tokens                { name, scopes[], expires_at? }   → token (solo aquí)
+GET    /api/v1/api-tokens                → incluye public_id, last_four, is_expired y calls_30d (llamadas de api_request_logs en 30 días)
+PATCH  /api/v1/api-tokens/{id}           { name?, scopes? }   → misma clave; 422 si está revocada, 404 si es de otro workspace
+DELETE /api/v1/api-tokens/{id}           → revoca
 ```
+Solo con sesión del panel (Sanctum): una `sk_` no puede listar ni editar claves. En el panel, /desarrolladores las muestra en una tabla tipo OpenAI: buscador, orden por creada, último uso y llamadas, ID copiable, clave enmascarada, caducidad, creador, permisos y editar (nombre, permisos, revocar). Las claves anteriores a `last_four` se muestran solo con el prefijo.
 
 ### Channels
 ```

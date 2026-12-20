@@ -70,6 +70,11 @@ class MetaWebhookController extends Controller
         $rawBody = $request->getContent();
         $signature = $request->header('X-Hub-Signature-256');
 
+        // En la app de Meta el webhook de páginas (Messenger) apunta a /instagram: lo decide el objeto, no la URL.
+        if ($channelType === 'instagram' && $request->json('object') === 'page') {
+            $channelType = 'messenger';
+        }
+
         $adapter = $this->adapters->for($channelType);
         $signatureValid = $adapter->verifySignature($rawBody, $signature);
 

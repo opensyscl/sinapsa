@@ -180,7 +180,14 @@ class MessengerConnectTest extends TestCase
         $this->complete($jwt, ['channel_type' => 'messenger'])->assertStatus(422);
     }
 
-    public function test_messages_to_the_connected_page_reach_the_channel(): void
+    public static function webhookUrls(): array
+    {
+        // En la app de Meta el webhook de páginas apunta a /instagram
+        return [['/webhooks/meta/messenger'], ['/webhooks/meta/instagram']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('webhookUrls')]
+    public function test_messages_to_the_connected_page_reach_the_channel(string $url): void
     {
         Queue::fake();
         [$workspace, , $jwt] = $this->connectSession();
@@ -200,11 +207,11 @@ class MessengerConnectTest extends TestCase
                 ]],
             ]],
         ]);
-        $this->call('POST', '/webhooks/meta/messenger', [], [], [], [
+        $this->call('POST', $url, [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_X_HUB_SIGNATURE_256' => 'sha256=' . hash_hmac('sha256', $raw, 'secret-1'),
         ], $raw)->assertOk();
 
-        Queue::assertPushed(ProcessIncomingMetaWebhook::class, fn ($job) => $job->channelId === $channelId);
+        Queue::assertPushed(ProcessIncomingMetaWebhook::class, fn ($job) => $job->channelId === $channelId && $job->channelType === 'messenger');
     }
 }

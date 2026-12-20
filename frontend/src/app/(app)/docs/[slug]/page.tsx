@@ -20,6 +20,11 @@ const DOC_INDEX: Record<string, { file: string; title: string }> = {
     file: "integracion-messenger.md",
     title: "Integrar Messenger en tu app",
   },
+  // Interno: no sale en el índice de /docs
+  "app-review-instagram": {
+    file: "app-review-instagram.md",
+    title: "App Review de Instagram: permisos y videos",
+  },
   "meta-setup": {
     file: "META_SETUP.md",
     title: "Manual Meta para Sinapsa",

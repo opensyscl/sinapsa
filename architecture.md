@@ -504,7 +504,7 @@ GET    /api/v1/workspaces/current
 - Las rutas de mensajes, plantillas, comentarios, reacciones, menciones y publicaciones aceptan `sk_` o la sesión del panel (`auth:api-token,sanctum`); el usuario del panel no necesita scopes.
 - Límite de subida de PHP en `backend/public/.user.ini` (50 MB).
 - Si la cuenta no dio el permiso (`config.comments_enabled`, `insights_enabled`, `publish_enabled`), la pestaña pide reconectar.
-- Es también donde se graban los videos de App Review (`docs/APP_REVIEW_INSTAGRAM.md`).
+- Es también donde se graban los videos de App Review (`frontend/content/docs/app-review-instagram.md`, en /docs/app-review-instagram).
 
 ### API tokens
 ```

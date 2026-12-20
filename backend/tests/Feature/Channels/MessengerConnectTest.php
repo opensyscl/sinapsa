@@ -101,7 +101,9 @@ class MessengerConnectTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'grant_type=fb_exchange_token'));
         foreach (['1', '2'] as $n) {
             Http::assertSent(fn (Request $r) => str_contains($r->url(), "/page-{$n}/subscribed_apps")
-                && str_contains($r->url(), 'subscribed_fields=messages')
+                && str_contains(urldecode($r->url()), 'subscribed_fields=messages,messaging_postbacks,message_reactions')
+                // messaging_seen es de Instagram; en páginas Meta responde #100
+                && ! str_contains($r->url(), 'messaging_seen')
                 && $r->hasHeader('Authorization', "Bearer page-token-{$n}"));
         }
     }

@@ -24,8 +24,8 @@ class MessengerLoginService
 {
     use ResolvesFacebookUserToken;
 
-    /** Mismos campos que Instagram por Facebook: suscribir otra vez la página no le quita nada. */
-    protected const WEBHOOK_FIELDS = 'messages,messaging_postbacks,message_reactions,messaging_seen';
+    /** messaging_seen es solo de Instagram: en una página Meta lo rechaza con #100. */
+    protected const WEBHOOK_FIELDS = 'messages,messaging_postbacks,message_reactions';
 
     public function __construct(
         protected MetaGraphClient $graph,

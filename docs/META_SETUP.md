@@ -153,10 +153,12 @@ Tu cuenta Instagram debe ser **Business** o **Creator** y estar **vinculada a un
    - `Page ID` → irá en `channels.external_id` para canales Messenger.
 
 ### Permisos que necesitarás aprobar
-- `pages_messaging` — enviar/recibir mensajes desde la página.
-- `pages_messaging_subscriptions` — recibir webhooks (mensaje, postback, etc).
-- `pages_show_list`.
-- `pages_manage_metadata`.
+- `pages_messaging`: enviar y recibir mensajes desde la página.
+- `pages_show_list`: listar las páginas que administra el usuario.
+- `pages_manage_metadata`: suscribir la página a los avisos (`subscribed_apps`).
+- `business_management`: llegar a páginas que están dentro de un portafolio comercial.
+
+En modo desarrollo solo funcionan con cuentas que tienen un rol en la app.
 
 ---
 
@@ -184,11 +186,14 @@ Hay **3 Embedded Signups distintos** que configurar — uno por canal.
 2. Setup similar al de WA — configuration con scope IG.
 3. Apunta el `Configuration ID` → **`META_IG_EMBEDDED_SIGNUP_CONFIG_ID`**.
 
-### 6.C Messenger Embedded Signup
+### 6.C Messenger (Inicio de sesión con Facebook para empresas)
 
-1. App Meta → `Messenger` → `Settings` → **"Embedded Signup for Messenger"**.
-2. Configuration con scope Messenger (`pages_messaging`, etc).
-3. Apunta `Configuration ID` → **`META_FB_EMBEDDED_SIGNUP_CONFIG_ID`**.
+1. App Meta → **Inicio de sesión con Facebook para empresas** → **Configuraciones** → **Crear configuración**.
+2. Nombre `Sinapsa Messenger`, variación **General**, sin productos extra, **Token de acceso de usuario** (Sinapsa saca el token de cada página desde `/me/accounts`).
+3. Permisos: `pages_messaging`, `pages_show_list`, `pages_manage_metadata`, `business_management`.
+4. Apunta el identificador → **`META_MESSENGER_CONFIG_ID`** en `.env`. En producción es `3674295529386076` (creada el 2026-12-20).
+
+Sin esa variable la opción "Continuar con Messenger" sale apagada en la ventana de conexión.
 
 > **Importante**: en `Settings → Basic` de la app, en **"App Domains"** y **"Site URL"** debe estar listado el dominio donde sirvas la Hosted Connect Page (`https://app.sinapsa.app`). Si no, el popup falla con `URL Blocked`.
 
@@ -205,6 +210,8 @@ Cada canal suscribe webhooks por separado. Todos van al **mismo dominio Sinapsa*
 | WhatsApp | `https://api.sinapsa.app/webhooks/meta/whatsapp` | `META_WEBHOOK_VERIFY_TOKEN` |
 | Instagram | `https://api.sinapsa.app/webhooks/meta/instagram` | mismo |
 | Messenger | `https://api.sinapsa.app/webhooks/meta/messenger` | mismo |
+
+> En la app de producción el webhook del objeto **Page** apunta a `/webhooks/meta/instagram`. Funciona igual: Sinapsa decide el canal por el `object` del aviso, y `object: page` siempre va a Messenger.
 
 > En dev: usa `ngrok http 48000` para exponer tu Sinapsa local. Pega la URL `https://abc-123.ngrok-free.app/webhooks/meta/whatsapp` en Meta.
 
@@ -237,8 +244,8 @@ Cada canal suscribe webhooks por separado. Todos van al **mismo dominio Sinapsa*
 4. Subscribe a:
    - ✅ `messages`
    - ✅ `messaging_postbacks`
-   - ✅ `message_deliveries`
-   - ✅ `message_reads`
+   - ✅ `message_reactions`
+   - (`messaging_seen` es solo del objeto Instagram: en una página Meta lo rechaza con error #100.)
 5. **Importante**: cada página Facebook debe estar suscrita individualmente. Esto lo hace Sinapsa automáticamente al conectar el canal (`POST /{page_id}/subscribed_apps`).
 
 ### Verificación de firma (X-Hub-Signature-256)
@@ -366,7 +373,7 @@ META_PUBLIC_WEBHOOK_URL=https://api.sinapsa.app/webhooks/meta
 # Embedded Signup configurations (uno por canal)
 META_WA_EMBEDDED_SIGNUP_CONFIG_ID=987654321
 META_IG_EMBEDDED_SIGNUP_CONFIG_ID=987654322
-META_FB_EMBEDDED_SIGNUP_CONFIG_ID=987654323
+META_MESSENGER_CONFIG_ID=987654323
 
 # Frontend (para Hosted Connect Page)
 NEXT_PUBLIC_API_URL=https://api.sinapsa.app
@@ -443,7 +450,7 @@ Estado al 2026-12-02. Dominio real: `sinapsahq.com` (app en `app.`, API en `api.
 - [x] URI de redirección OAuth válida: `https://app.sinapsahq.com/connect`
 - [ ] WA Embedded Signup config → `META_WA_EMBEDDED_SIGNUP_CONFIG_ID`
 - [x] IG config «Sinapsa Instagram (token de usuario)» → `META_IG_EMBEDDED_SIGNUP_CONFIG_ID=3189733611224451` (la de token de sistema 2625011514578715 quedó sin uso)
-- [ ] FB/Messenger config → `META_FB_EMBEDDED_SIGNUP_CONFIG_ID`
+- [x] Messenger config → `META_MESSENGER_CONFIG_ID`
 
 ### Código de Sinapsa
 - [x] Botón «Conectar Instagram» en `/integraciones/instagram` → Hosted Connect Page → popup de Meta

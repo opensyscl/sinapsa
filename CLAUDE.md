@@ -98,6 +98,7 @@ En producción: app.sinapsahq.com (panel), api.sinapsahq.com, playground.sinapsa
 - Auth del panel, workspaces, claves de API con scopes, webhooks salientes con reintentos y replay, registros de llamadas.
 - Ventana de conexión (`/connect` + SDK) para Instagram (inicio de sesión de Instagram y de Facebook), WhatsApp, Messenger y Google Calendar.
 - Instagram: DMs (recibir y responder texto, imagen y video), comentarios (responder, por privado, ocultar, borrar), publicaciones, métricas, reacciones a mensajes, me gusta de publicaciones (sondeo cada 10 min) y menciones en historias, audio y respuestas rápidas (botones) en DMs de Instagram y Messenger, publicar por API (imagen, carrusel, reel, historia; falta probar en producción).
+- WhatsApp Business: conexión por Embedded Signup y recibir mensajes probados en producción con un número chileno. "Escribiendo…" por API (`POST /v1/messages/{id}/typing`) en WhatsApp, Instagram y Messenger; el playground lo pide al escribir la respuesta.
 - Panel rediseñado con el estilo de ui.hanami (plantilla Backroom): menú, barra con migas, hoja, cards, pestañas; Button, Input y Dialog sobre ui.hanami (ver frontend/AGENTS.md).
 - Guía para integradores: `frontend/content/docs/integracion-instagram.md` (se ve en /docs del panel).
 

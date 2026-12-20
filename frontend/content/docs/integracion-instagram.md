@@ -396,6 +396,25 @@ Los botones desaparecen cuando el contacto toca uno o escribe otra cosa.
 - Solo puedes responder a alguien que te escribió en las **últimas 24 horas**. Fuera de esa ventana la API responde `400` con `outside_24h_window`. Instagram no tiene plantillas como WhatsApp.
 - No puedes escribirle primero a alguien: la conversación siempre la empieza el cliente.
 
+**Escribiendo…**
+
+Mientras preparas la respuesta, el contacto puede ver que estás escribiendo. Se pide sobre el último mensaje que te mandó:
+
+```bash
+curl -X POST https://api.sinapsahq.com/api/v1/messages/7781/typing \
+  -H "Authorization: Bearer sk_live_xxx"
+```
+
+Respuesta `202` con `{ "object": "typing", "message_id": 7781, "status": "queued" }`. El aviso dura unos 20 segundos o hasta que llega tu respuesta; si tardas más, vuelve a pedirlo. En WhatsApp Business además deja ese mensaje como leído (los dos ticks azules).
+
+| Caso | Respuesta |
+|---|---|
+| El mensaje es tuyo (saliente) | `422` con `typing_requires_inbound_message`. |
+| Pasaron más de 24 horas desde ese mensaje | `422` con `outside_24h_window`. |
+| La cuenta está en `error` o desconectada | `422` con `channel_not_connected`. |
+| El mensaje es de otra cuenta tuya | `404`. |
+| Meta lo rechaza | Nada: el aviso no se reintenta y tu respuesta sale igual. |
+
 Para leer el historial: `GET /api/v1/messages?conversation_id=412` (también filtra por `contact_id`, `direction` y `status`; se pagina con `meta.next_cursor`).
 
 ## 7. Comentarios
@@ -899,6 +918,7 @@ Todos los errores tienen la misma forma:
 | La cuenta está en `error` o desconectada | `message.failed` con `error_code: "channel_not_connected"`. |
 | Instagram rechaza el mensaje | `message.failed` con el código y el motivo de Instagram. |
 | Instagram no responde | Sinapsa reintenta 4 veces en unos 13 minutos; si sigue fallando, `message.failed` con `error_code: "send_failed"`. |
+| Pides escribiendo sobre un mensaje entrante de las últimas 24 horas | `202`; el contacto ve el aviso unos 20 segundos. |
 | Respondes desde la app de Instagram o desde otro bot conectado | No te llega nada: solo recibes lo que escribe el contacto. |
 | Repites un `POST` con la misma `Idempotency-Key` | Recibes la respuesta original y no se manda dos veces. |
 | Tu webhook falla o tarda más de 10 segundos | Sinapsa reintenta; puedes reenviar a mano desde el panel. |

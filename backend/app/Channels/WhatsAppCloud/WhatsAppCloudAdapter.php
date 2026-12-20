@@ -10,6 +10,7 @@ use App\Channels\Enums\ChannelType;
 use App\Channels\Support\MetaGraphClient;
 use App\Channels\Support\MetaSignatureVerifier;
 use App\Models\Channel;
+use App\Models\Message;
 
 class WhatsAppCloudAdapter implements ChannelAdapter
 {
@@ -103,5 +104,29 @@ class WhatsAppCloudAdapter implements ChannelAdapter
             error_message: $errMessage,
             raw_response: $err,
         );
+    }
+
+    public function sendTyping(Channel $channel, Message $inbound): SendResult
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return new SendResult(success: false, error_code: 'channel_no_token', error_message: 'El canal no tiene access_token configurado.');
+        }
+
+        $response = $this->graph->sendWhatsAppMessage($token, $channel->external_id, [
+            'messaging_product' => 'whatsapp',
+            'status' => 'read',
+            'message_id' => $inbound->external_id,
+            'typing_indicator' => ['type' => 'text'],
+        ]);
+
+        return $response->successful()
+            ? new SendResult(success: true, raw_response: $response->json())
+            : new SendResult(
+                success: false,
+                error_code: (string) data_get($response->json(), 'error.code', $response->status()),
+                error_message: (string) data_get($response->json(), 'error.message', 'Error de Meta'),
+                raw_response: $response->json(),
+            );
     }
 }

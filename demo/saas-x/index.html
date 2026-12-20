@@ -886,9 +886,20 @@
         const b = e.target.closest("[data-contact]");
         if (!b) return;
         activeContact = Number(b.dataset.contact);
+        typingSentAt = 0;
         $("reply-msg").classList.add("hidden");
         renderInbox();
       };
+
+      // Mientras escribes, el contacto ve "escribiendo…" (un aviso cada 20 s como mucho)
+      let typingSentAt = 0;
+      $("reply-text").addEventListener("input", () => {
+        if (!$("reply-text").value.trim() || Date.now() - typingSentAt < 20000) return;
+        const last = messages.filter((m) => m.contact_id === activeContact && m.direction === "inbound").at(-1);
+        if (!last || Date.now() - new Date(last.created_at) > 24 * 3600 * 1000) return;
+        typingSentAt = Date.now();
+        api("POST", `/api/channels/${msgChannel().id}/messages/${last.id}/typing`).catch(() => {});
+      });
 
       $("reply-kind").onchange = () => {
         const kind = $("reply-kind").value;
@@ -924,6 +935,7 @@
         }
         $("reply-msg").classList.add("hidden");
         $("reply-text").value = "";
+        typingSentAt = 0;
         $("reply-buttons").value = "";
         await loadMessages();
       };

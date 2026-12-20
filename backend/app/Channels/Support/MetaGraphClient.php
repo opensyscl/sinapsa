@@ -34,7 +34,8 @@ class MetaGraphClient
             ->connectTimeout(5)
             ->retry(2, 250, function (\Throwable $e, PendingRequest $r) {
                 // Solo retry de 5xx y 429
-                if (! method_exists($e, 'response') || ! $e->response) {
+                // RequestException expone response como propiedad, no como método
+                if (! $e instanceof \Illuminate\Http\Client\RequestException) {
                     return true; // network error → retry
                 }
                 $status = $e->response->status();

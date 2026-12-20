@@ -9,6 +9,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MessageResource;
 use App\Jobs\SendOutboundMessage;
+use App\Jobs\SendTypingIndicator;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Conversation;
@@ -97,6 +98,35 @@ class PublicMessageController extends Controller
         }
 
         return response()->json($this->messageShape($message));
+    }
+
+    /**
+     * POST /v1/messages/{message}/typing → muestra "escribiendo…" al contacto.
+     * {message} es un mensaje ENTRANTE: es al que se responde (en WhatsApp Business además
+     * queda como leído). Dura unos 20 a 25 s o hasta que llega la respuesta. 202 sin cuerpo útil.
+     */
+    public function typing(Request $request, Message $message): JsonResponse
+    {
+        if ($message->workspace_id !== $request->user()->workspace_id) {
+            throw ApiException::permission('not_found', 'Message not found in this workspace.');
+        }
+        if ($message->direction !== MessageDirection::Inbound->value) {
+            throw ApiException::invalidRequest('typing_requires_inbound_message', 'Typing must reference an inbound message (the one you are replying to).', 'message');
+        }
+
+        $channel = $message->channel;
+        if (! $channel || ! $channel->isConnected()) {
+            throw ApiException::invalidRequest('channel_not_connected', 'The channel of this message is not connected.', 'message');
+        }
+
+        $hours = (int) config('sinapsa.whatsapp.customer_service_window_hours', 24);
+        if ($message->created_at->lessThan(now()->subHours($hours))) {
+            throw ApiException::invalidRequest('outside_24h_window', "The message is older than {$hours}h; you can no longer reply to it freely.", 'message');
+        }
+
+        SendTypingIndicator::dispatch($message->id)->onQueue(config('sinapsa.queues.outbound'));
+
+        return response()->json(['object' => 'typing', 'message_id' => $message->id, 'status' => 'queued'], 202);
     }
 
     public function index(Request $request): JsonResponse

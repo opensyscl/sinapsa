@@ -521,6 +521,8 @@ GET    /api/v1/messages/{id}
 POST   /api/v1/messages/{id}/retry       (si failed)
 POST   /api/v1/messages/{id}/read
 ```
+- `POST /api/v1/messages/{id}/typing` (scope `messages:write`): "escribiendo…" sobre un mensaje entrante de menos de 24 h con el canal conectado (si no, 422 `typing_requires_inbound_message`, `outside_24h_window` o `channel_not_connected`). Responde 202 y lo manda el job `SendTypingIndicator` (`$tries = 1`, si Meta falla solo deja log `meta.typing.failed`). WhatsApp: `status: read` + `typing_indicator: {type: text}` sobre el wamid (también lo marca leído). Instagram y Messenger: `sender_action: typing_on` al `external_thread_id` de la conversación.
+- `MetaGraphClient` reintenta solo errores de red, 5xx y 429; un 4xx de Meta vuelve en el primer intento.
 - Instagram y Messenger aceptan `text`, `image`, `video` y `audio` (`{type}.link` https obligatorio, si falta 422 `missing_media_link`).
 - `quick_replies`: hasta 13 `{title (≤20), payload (≤1000)}`, solo en `type: text` de Instagram o Messenger (si no, 422 `quick_replies_not_supported`). Cuando el contacto toca uno, el mensaje entrante trae `quick_reply_payload`.
 - WhatsApp entrante: las respuestas a botones y listas (`interactive.button_reply`, `list_reply`) y a botones de plantilla (`button`) se guardan como `text` con el id o payload en `quick_reply_payload`, igual que Instagram. Las reacciones no crean mensaje: actualizan `messages.reactions` y emiten `message.reaction` (emoji vacío = `unreact`). La ubicación va en `messages.location`. Tipos que no reconocemos (contactos, `unsupported`) llegan como `unknown`.

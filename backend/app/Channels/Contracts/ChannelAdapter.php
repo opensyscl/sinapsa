@@ -7,6 +7,7 @@ use App\Channels\DTO\NormalizedMessage;
 use App\Channels\DTO\SendResult;
 use App\Channels\Enums\ChannelType;
 use App\Models\Channel;
+use App\Models\Message;
 
 /**
  * Contrato común para los adapters de canal (WA Cloud, IG, FB Messenger…).
@@ -50,4 +51,11 @@ interface ChannelAdapter
      *  - traducir errores Meta a SendResult con error_code/error_message
      */
     public function send(Channel $channel, NormalizedMessage $message): SendResult;
+
+    /**
+     * Muestra "escribiendo…" al contacto en respuesta a un mensaje entrante.
+     * WhatsApp Business: lo marca como leído y muestra el aviso hasta 25 s o hasta la respuesta.
+     * Instagram y Messenger: sender_action typing_on (dura unos 20 s).
+     */
+    public function sendTyping(Channel $channel, Message $inbound): SendResult;
 }

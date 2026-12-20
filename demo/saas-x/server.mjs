@@ -159,6 +159,17 @@ createServer(async (req, res) => {
       }
     }
 
+    // 4b) "Escribiendo…": se avisa sobre el último mensaje entrante del contacto
+    const mt = url.pathname.match(/^\/api\/channels\/(\d+)\/messages\/(\d+)\/typing$/);
+    if (mt && req.method === "POST") {
+      const [, id, mid] = mt;
+      if (!(await ownChannel(id, user))) return send(res, 404, { error: { message: "No es tuya" } });
+      const m = await sinapsa("GET", `/messages/${mid}`);
+      if (m.status !== 200 || String(m.data.channel_id) !== id) return send(res, 404, { error: { message: "No es tuyo" } });
+      const r = await sinapsa("POST", `/messages/${mid}/typing`, {});
+      return sendCall(res, { method: "POST", path: `/api/v1/messages/${mid}/typing` }, r);
+    }
+
     // 5) Publicaciones de una cuenta (se piden a Instagram por Sinapsa)
     const mm = url.pathname.match(/^\/api\/channels\/(\d+)\/media$/);
     if (mm && req.method === "GET") {

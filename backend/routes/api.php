@@ -181,6 +181,9 @@ Route::middleware(['auth:api-token', 'log.api', 'idempotency'])->prefix('v1')->n
     Route::post('messages', [PublicMessageController::class, 'send'])
         ->middleware('scope:messages:write')
         ->name('messages.send');
+    Route::post('messages/{message}/typing', [PublicMessageController::class, 'typing'])
+        ->middleware('scope:messages:write')
+        ->name('messages.typing');
 
     // Comentarios de Instagram
     Route::get('comments', [PublicCommentController::class, 'index'])

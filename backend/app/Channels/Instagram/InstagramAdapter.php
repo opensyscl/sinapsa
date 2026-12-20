@@ -11,6 +11,7 @@ use App\Channels\Instagram\Services\InstagramBusinessLoginService;
 use App\Channels\Support\MetaGraphClient;
 use App\Channels\Support\MetaSignatureVerifier;
 use App\Models\Channel;
+use App\Models\Message;
 use Illuminate\Support\Facades\Log;
 
 class InstagramAdapter implements ChannelAdapter
@@ -507,5 +508,27 @@ class InstagramAdapter implements ChannelAdapter
             error_message: (string) data_get($err, 'error.message', 'Unknown Instagram error'),
             raw_response: $err,
         );
+    }
+
+    public function sendTyping(Channel $channel, Message $inbound): SendResult
+    {
+        $token = $channel->getAccessToken();
+        if (! $token) {
+            return new SendResult(success: false, error_code: 'channel_no_token', error_message: 'El canal no tiene access_token configurado.');
+        }
+
+        $response = $this->graphFor($channel)->withAccessToken($token)->post("/{$channel->external_id}/messages", [
+            'recipient' => ['id' => $inbound->conversation->external_thread_id],
+            'sender_action' => 'typing_on',
+        ]);
+
+        return $response->successful()
+            ? new SendResult(success: true, raw_response: $response->json())
+            : new SendResult(
+                success: false,
+                error_code: (string) data_get($response->json(), 'error.code', $response->status()),
+                error_message: (string) data_get($response->json(), 'error.message', 'Error de Meta'),
+                raw_response: $response->json(),
+            );
     }
 }

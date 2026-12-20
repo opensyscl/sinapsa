@@ -175,6 +175,56 @@ class MessengerConnectTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_connects_pages_picked_one_by_one_that_me_accounts_does_not_list(): void
+    {
+        Queue::fake();
+        [$workspace, , $jwt] = $this->connectSession();
+        // Meta lista una página pero el usuario marcó dos: la otra sale en granular_scopes
+        Http::fake([
+            'graph.facebook.com/*/oauth/access_token*' => Http::response(['access_token' => 'long-user-token']),
+            'graph.facebook.com/*/debug_token*' => Http::response(['data' => [
+                'is_valid' => true,
+                'app_id' => 'app-1',
+                'granular_scopes' => [
+                    ['scope' => 'pages_show_list', 'target_ids' => ['page-1', 'page-9']],
+                    ['scope' => 'pages_messaging', 'target_ids' => ['page-1', 'page-9']],
+                ],
+            ]]),
+            'graph.facebook.com/*/me/permissions*' => Http::response(['data' => array_map(fn ($p) => ['permission' => $p, 'status' => 'granted'], self::PERMS)]),
+            'graph.facebook.com/*/me/accounts*' => Http::response(['data' => [['id' => 'page-1', 'name' => 'Tienda Ana', 'access_token' => 'page-token-1']]]),
+            'graph.facebook.com/*/page-9?*' => Http::response(['id' => 'page-9', 'name' => 'Ana Outlet', 'access_token' => 'page-token-9']),
+            'graph.facebook.com/*/subscribed_apps*' => Http::response(['success' => true]),
+        ]);
+
+        $this->complete($jwt)->assertOk();
+
+        $this->assertEqualsCanonicalizing(['page-1', 'page-9'], Channel::withoutGlobalScopes()->where('workspace_id', $workspace->id)->where('type', 'messenger')->pluck('external_id')->all());
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/page-9/subscribed_apps') && $r->hasHeader('Authorization', 'Bearer page-token-9'));
+        // page-1 ya vino en /me/accounts: no se pide de nuevo
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'GET' && preg_match('#/page-1\?#', $r->url()));
+    }
+
+    public function test_follows_me_accounts_paging_only_on_meta_hosts(): void
+    {
+        Queue::fake();
+        [$workspace, , $jwt] = $this->connectSession();
+        Http::fake([
+            'graph.facebook.com/*/oauth/access_token*' => Http::response(['access_token' => 'long-user-token']),
+            'graph.facebook.com/*/debug_token*' => Http::response(['data' => ['is_valid' => true, 'app_id' => 'app-1']]),
+            'graph.facebook.com/*/me/permissions*' => Http::response(['data' => array_map(fn ($p) => ['permission' => $p, 'status' => 'granted'], self::PERMS)]),
+            'graph.facebook.com/*/me/accounts*' => Http::sequence()
+                ->push(['data' => [['id' => 'page-1', 'name' => 'Uno', 'access_token' => 'pt-1']], 'paging' => ['next' => 'https://graph.facebook.com/v21.0/me/accounts?after=c2']])
+                ->push(['data' => [['id' => 'page-2', 'name' => 'Dos', 'access_token' => 'pt-2']], 'paging' => ['next' => 'https://evil.example.com/steal?after=c3']]),
+            'evil.example.com/*' => Http::response(['data' => [['id' => 'page-x', 'access_token' => 'x']]]),
+            'graph.facebook.com/*/subscribed_apps*' => Http::response(['success' => true]),
+        ]);
+
+        $this->complete($jwt)->assertOk();
+
+        $this->assertEqualsCanonicalizing(['page-1', 'page-2'], Channel::withoutGlobalScopes()->where('workspace_id', $workspace->id)->pluck('external_id')->all());
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'evil.example.com'));
+    }
+
     public function test_requires_a_token_or_code(): void
     {
         [, , $jwt] = $this->connectSession();

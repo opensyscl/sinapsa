@@ -82,7 +82,7 @@ En la ventana el usuario toca **Continuar con Messenger**, entra con Facebook y 
 { "type": "messenger", "channel_id": 40, "label": "Messenger Tienda Ana" }
 ```
 
-**Varias páginas.** Si marca más de una, Sinapsa conecta todas (un `channel_id` por página) y `onSuccess` trae la primera. Para verlas todas usa la sección 4 con su `end_user_id`.
+**Varias páginas.** Si marca más de una, Sinapsa conecta todas (un `channel_id` por página) y `onSuccess` trae la primera. Para verlas todas usa la sección 4 con su `end_user_id`. Da igual si elige "todas las páginas" o las marca una por una, y si administra muchas (más de 100): se conectan todas las que eligió.
 
 ## 4. Consultar las páginas conectadas
 
@@ -145,6 +145,8 @@ Los enlaces de `media_url` son de Facebook y vencen en unos días: si necesitas 
 Messenger no avisa entregas ni lecturas por mensaje, así que no hay `message.delivered` ni `message.read`.
 
 **Solo mensajes entrantes.** Lo que responde la propia página desde la bandeja de Facebook, Meta Business Suite u otra herramienta no te llega como `message.received`. Lo que mandas por Sinapsa te llega como `message.sent`.
+
+**Botones de plantillas de Messenger (postbacks).** Si la página usa botones de menú persistente o de plantillas de Messenger hechos fuera de Sinapsa, esos toques todavía no te llegan. Los botones de respuesta rápida de la sección 6 sí.
 
 ## 6. Responder
 
@@ -225,6 +227,7 @@ Cada `title` tiene hasta 20 caracteres y cada `payload` hasta 1000. Si no se cum
 |---|---|---|
 | Conecta una página | `onSuccess` con su `channel_id`. | Guarda el `channel_id` con tu usuario. |
 | Conecta varias páginas | Un canal por página; `onSuccess` trae la primera. | Lista sus canales con `end_user_id`. |
+| Marca páginas sueltas en vez de "todas" | Se conectan las que marcó, aunque Meta no las devuelva en su lista. | Nada. |
 | Cierra la ventana de Facebook o cancela | `onCancel`. | Nada; puede volver a tocar Conectar. |
 | No marca ninguna página | La ventana dice que no eligió ninguna y deja probar de nuevo. | Esperar. |
 | No acepta el permiso de mensajes | La ventana pide aceptar todos los permisos y deja probar de nuevo. | Esperar. |

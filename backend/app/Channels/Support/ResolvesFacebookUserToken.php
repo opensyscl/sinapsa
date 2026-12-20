@@ -45,6 +45,34 @@ trait ResolvesFacebookUserToken
             ->all();
     }
 
+    /**
+     * Ids de los activos que el usuario eligió para un permiso (granular_scopes de debug_token).
+     * Con "Inicio de sesión para empresas" el usuario marca páginas sueltas y Meta no siempre
+     * las devuelve en /me/accounts: aquí salen igual. Vacío si eligió "todas" o Meta no responde.
+     *
+     * @return list<string>
+     */
+    protected function grantedTargetIds(string $userToken, string $scope): array
+    {
+        $appId = (string) config('sinapsa.meta.app_id');
+        $appSecret = (string) config('sinapsa.meta.app_secret');
+        $resp = Http::timeout(10)->get((string) config('sinapsa.meta.graph_url') . '/debug_token', [
+            'input_token' => $userToken,
+            'access_token' => "{$appId}|{$appSecret}",
+        ]);
+        if (! $resp->successful()) {
+            return [];
+        }
+
+        return collect((array) data_get($resp->json(), 'data.granular_scopes', []))
+            ->where('scope', $scope)
+            ->flatMap(fn (array $g) => (array) ($g['target_ids'] ?? []))
+            ->map(fn ($id) => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     protected function exchangeCode(string $code, string $appId, string $appSecret): string
     {
         $base = (string) config('sinapsa.meta.graph_url');

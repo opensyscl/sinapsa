@@ -33,7 +33,7 @@ if (!KEY) {
 }
 
 // Lo que Web X ofrece a sus usuarios y ya está listo en Sinapsa
-const CONNECTABLE = ["google_calendar", "instagram", "whatsapp"];
+const CONNECTABLE = ["google_calendar", "instagram", "whatsapp", "messenger"];
 
 async function sinapsa(method, path, body) {
   const res = await fetch(`${API}/api/v1${path}`, {

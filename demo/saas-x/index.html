@@ -258,6 +258,7 @@
             <button data-tab="agenda">Agenda</button>
             <button data-tab="instagram">Instagram</button>
             <button data-tab="whatsapp">WhatsApp Business</button>
+            <button data-tab="messenger">Messenger</button>
             <button data-tab="integraciones">Integraciones</button>
           </nav>
           <div class="who">
@@ -575,7 +576,7 @@
         { id: "google_calendar", name: "Google Calendar", text: "Tus horas ocupadas y tus citas.", ico: "cal", ready: true },
         { id: "whatsapp", name: "WhatsApp Business", text: "Mensajes de tus clientes por WhatsApp Business.", ico: "wab", ready: true },
         { id: "instagram", name: "Instagram", text: "Reservas por mensaje directo.", ico: "ig", ready: true },
-        { id: "messenger", name: "Messenger", text: "Mensajes de tu página.", ico: "msg" },
+        { id: "messenger", name: "Messenger", text: "Mensajes de tu página de Facebook.", ico: "msg", ready: true },
         { id: "outlook", name: "Outlook Calendar", text: "Calendario de Microsoft.", ico: "cal" },
       ];
       const icon = (id, size = 20, cls = "ico") => `<svg class="${cls}" width="${size}" height="${size}"><use href="#i-${id}" /></svg>`;
@@ -660,13 +661,14 @@
         if (!me) return $("name").focus();
         $("who-name").textContent = me.name;
         const picked = choosing || !me.wants ? "elegir" : tab;
-        // WhatsApp usa la misma bandeja que los mensajes de Instagram
-        if (picked === "whatsapp") msgType = "whatsapp";
+        // WhatsApp y Messenger usan la misma bandeja que los mensajes de Instagram
+        const inbox = picked === "whatsapp" || picked === "messenger";
+        if (inbox) msgType = picked;
         else if (picked === "mensajes") msgType = "instagram";
-        const current = picked === "whatsapp" ? "mensajes" : picked;
+        const current = inbox ? "mensajes" : picked;
         for (const t of ["elegir", "integraciones", "mensajes", "publicaciones", "comentarios", "reacciones", "menciones", "publicar", "metricas", "agenda"]) $("t-" + t).classList.toggle("hidden", t !== current);
         clearInterval(poll);
-        const inIg = IG_TABS.includes(current) && picked !== "whatsapp";
+        const inIg = IG_TABS.includes(current) && !inbox;
         $("ig-nav").classList.toggle("hidden", !inIg);
         if (inIg) igTab = current;
         document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (inIg ? "instagram" : picked)));
@@ -723,11 +725,12 @@
       let channels = [];
       async function loadChannels() {
         const r = await api("GET", "/api/channels");
-        channels = (r.data.data ?? []).filter((c) => ["instagram", "whatsapp"].includes(c.type) && c.status !== "disconnected");
+        channels = (r.data.data ?? []).filter((c) => ["instagram", "whatsapp", "messenger"].includes(c.type) && c.status !== "disconnected");
       }
       const instagram = () => channels.find((c) => c.type === "instagram");
       const whatsapp = () => channels.find((c) => c.type === "whatsapp");
-      const msgChannel = () => (msgType === "whatsapp" ? whatsapp() : instagram());
+      const messenger = () => channels.find((c) => c.type === "messenger");
+      const msgChannel = () => (msgType === "whatsapp" ? whatsapp() : msgType === "messenger" ? messenger() : instagram());
       const calendar = () => integrations.find((i) => i.products.includes("calendar"));
 
       async function renderIntegrations() {
@@ -749,7 +752,7 @@
               ${ig.status === "connected" ? `<button class="btn ghost" data-tab-go="mensajes">Ver mensajes</button>` : `<button class="btn primary" data-connect="instagram">Reconectar</button>`}
             </div>`;
           }
-          const wa = id === "whatsapp" ? whatsapp() : null;
+          const wa = id === "whatsapp" ? whatsapp() : id === "messenger" ? messenger() : null;
           if (wa) {
             return `<div class="irow">
               ${icon(o.ico)}
@@ -758,7 +761,7 @@
                 <div class="small muted">${esc(wa.display_name)} · conectado el ${new Date(wa.created_at).toLocaleDateString("es")}</div>
               </div>
               <span class="state ${wa.status === "connected" ? "ok" : ""}">${wa.status === "connected" ? "Conectado" : "Con error: reconecta"}</span>
-              ${wa.status === "connected" ? `<button class="btn ghost" data-tab-go="whatsapp">Ver mensajes</button>` : `<button class="btn primary" data-connect="whatsapp">Reconectar</button>`}
+              ${wa.status === "connected" ? `<button class="btn ghost" data-tab-go="${id}">Ver mensajes</button>` : `<button class="btn primary" data-connect="${id}">Reconectar</button>`}
             </div>`;
           }
           const conn = id === "google_calendar" ? calendar() : null;
@@ -790,7 +793,7 @@
       async function connect(types) {
         const r = await api("POST", "/api/connect-session", { types, name: me.name });
         if (!r.data.session_token) return alert(r.data.error?.message ?? "No se pudo iniciar la conexión");
-        const done = () => { tab = types.includes("whatsapp") ? "whatsapp" : types.includes("instagram") ? (IG_TABS.includes(tab) ? tab : "mensajes") : "agenda"; show(); };
+        const done = () => { tab = types.includes("whatsapp") ? "whatsapp" : types.includes("messenger") ? "messenger" : types.includes("instagram") ? (IG_TABS.includes(tab) ? tab : "mensajes") : "agenda"; show(); };
         Sinapsa.connect({ sessionToken: r.data.session_token, onSuccess: done, onCancel: () => show(), onError: (err) => { alert(err?.message ?? "Error al conectar"); show(); } });
       }
       $("agenda-connect").onclick = () => connect(["google_calendar"]);
@@ -812,17 +815,21 @@
         $("msg-sub").textContent = "Cargando…";
         await loadChannels();
         const wa = msgType === "whatsapp";
-        const name = wa ? "WhatsApp Business" : "Instagram";
+        const fb = msgType === "messenger";
+        const name = wa ? "WhatsApp Business" : fb ? "Messenger" : "Instagram";
         const ig = msgChannel();
         $("msg-empty-title").textContent = `Conecta tu ${name}`;
-        $("msg-empty-ico").setAttribute("href", wa ? "#i-wab" : "#i-ig");
+        $("msg-empty-ico").setAttribute("href", wa ? "#i-wab" : fb ? "#i-msg" : "#i-ig");
         $("msg-empty-text").textContent = wa
           ? "Los mensajes de tus clientes a tu número de WhatsApp Business llegan aquí y los respondes sin salir de Web X."
-          : "Los mensajes directos de tu cuenta llegan aquí y los respondes sin salir de Web X.";
+          : fb
+            ? "Los mensajes de Messenger a tu página de Facebook llegan aquí y los respondes sin salir de Web X."
+            : "Los mensajes directos de tu cuenta llegan aquí y los respondes sin salir de Web X.";
         $("msg-connect").textContent = `Conectar ${name}`;
         // WhatsApp manda foto, video y documento; los botones de WhatsApp son otro tipo de mensaje
         document.querySelectorAll("#reply-kind option").forEach((o) => {
-          o.hidden = wa ? o.value === "buttons" : o.hasAttribute("data-wa");
+          // Messenger acepta todo: botones, audio, foto, video y documento
+          o.hidden = wa ? o.value === "buttons" : fb ? false : o.hasAttribute("data-wa");
         });
         if ($("reply-kind").selectedOptions[0]?.hidden) { $("reply-kind").value = "text"; $("reply-kind").onchange(); }
         activeContact = null;
@@ -831,7 +838,7 @@
         if (!ig) { $("msg-sub").textContent = `Aún no conectas tu ${name}.`; $("msg-sync").textContent = ""; return; }
         $("msg-sub").textContent = wa
           ? `Mensajes de ${ig.display_name}. Fuera de las 24 h desde el último mensaje del cliente, WhatsApp Business solo deja mandar plantillas.`
-          : `Mensajes directos de ${ig.display_name}. Solo puedes responder dentro de las 24 h desde el último mensaje del cliente.`;
+          : `${fb ? "Mensajes de" : "Mensajes directos de"} ${ig.display_name}. Solo puedes responder dentro de las 24 h desde el último mensaje del cliente.`;
         await loadMessages();
         poll = setInterval(loadMessages, 5000);
       }
@@ -861,7 +868,7 @@
             <b>${esc(contactName(m))}</b>
             <span>${m.direction === "outbound" ? "Tú: " : ""}${esc(m.body ?? kindLabel(m))}</span>
           </button>`).join("") ||
-          `<p class="muted small" style="padding: 16px">${msgType === "whatsapp" ? "Aún no hay mensajes. Escríbele a tu número de WhatsApp Business desde otro teléfono y aparecerá aquí." : "Aún no hay mensajes. Escríbele a tu cuenta de Instagram desde otra cuenta y aparecerá aquí."}</p>`;
+          `<p class="muted small" style="padding: 16px">${msgType === "whatsapp" ? "Aún no hay mensajes. Escríbele a tu número de WhatsApp Business desde otro teléfono y aparecerá aquí." : msgType === "messenger" ? "Aún no hay mensajes. Escríbele a tu página por Messenger desde otra cuenta de Facebook y aparecerá aquí." : "Aún no hay mensajes. Escríbele a tu cuenta de Instagram desde otra cuenta y aparecerá aquí."}</p>`;
 
         const thread = messages.filter((m) => m.contact_id === activeContact);
         const content = (m) => {
@@ -931,7 +938,7 @@
           $("reply-msg").textContent = outside
             ? (msgType === "whatsapp"
               ? "Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp Business solo deja mandarle una plantilla."
-              : "Pasaron más de 24 h desde el último mensaje del cliente: Instagram no deja responder hasta que vuelva a escribir.")
+              : `Pasaron más de 24 h desde el último mensaje del cliente: ${msgType === "messenger" ? "Messenger" : "Instagram"} no deja responder hasta que vuelva a escribir.`)
             : r.data.error?.message ?? "No se pudo enviar";
           $("reply-msg").classList.remove("hidden");
           return;

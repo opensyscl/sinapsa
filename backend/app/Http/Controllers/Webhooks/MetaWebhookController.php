@@ -8,7 +8,9 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ProcessIncomingMetaWebhook;
 use App\Models\Channel;
 use App\Models\WebhookInboundLog;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
@@ -95,16 +97,23 @@ class MetaWebhookController extends Controller
         $channelExternalId = $adapter->extractChannelExternalId($payload);
         $channel = $this->resolveChannel($channelType, $channelExternalId);
 
-        $log = WebhookInboundLog::create([
-            'source' => $channelType,
-            'dedupe_key' => $dedupeKey,
-            'workspace_id' => $channel?->workspace_id,
-            'channel_id' => $channel?->id,
-            'signature_valid' => true,
-            'payload' => $payload,
-            'headers' => $this->safeHeaders($request),
-            'created_at' => now(),
-        ]);
+        try {
+            // En su propia transacción (savepoint si ya hay una) para que el choque no la aborte.
+            $log = DB::transaction(fn () => WebhookInboundLog::create([
+                'source' => $channelType,
+                'dedupe_key' => $dedupeKey,
+                'workspace_id' => $channel?->workspace_id,
+                'channel_id' => $channel?->id,
+                'signature_valid' => true,
+                'payload' => $payload,
+                'headers' => $this->safeHeaders($request),
+                'created_at' => now(),
+            ]));
+        } catch (UniqueConstraintViolationException) {
+            // Meta a veces manda el mismo aviso dos veces a la vez: el exists() de arriba
+            // no alcanza a verlo y el segundo choca con el índice único. Es un duplicado.
+            return response('Duplicate ignored', 200);
+        }
 
         if ($channel) {
             ProcessIncomingMetaWebhook::dispatch(

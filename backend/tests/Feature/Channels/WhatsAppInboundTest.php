@@ -142,6 +142,24 @@ class WhatsAppInboundTest extends TestCase
         Queue::assertPushed(ProcessIncomingMetaWebhook::class, 1);
     }
 
+    public function test_same_webhook_arriving_twice_at_once_is_ignored_not_500(): void
+    {
+        // Meta mandó PARTNER_APP_INSTALLED dos veces a la vez (2026-12-20): el segundo pasó el
+        // exists() y chocó con el índice único. Se simula guardando la copia justo antes del insert.
+        $payload = $this->payload([$this->msg('text', ['text' => ['body' => 'Hola']])]);
+        $key = hash('sha256', json_encode($payload));
+        WebhookInboundLog::creating(function (WebhookInboundLog $log) use ($key) {
+            if ($log->dedupe_key === $key && ! WebhookInboundLog::where('dedupe_key', $key)->exists()) {
+                WebhookInboundLog::query()->insert(['source' => 'whatsapp', 'dedupe_key' => $key, 'payload' => '{}', 'created_at' => now()]);
+            }
+        });
+
+        // La copia simulada vive dentro del savepoint y se deshace con él; en producción la guardó
+        // la otra petición. Lo que importa: 200 (Meta no reintenta) y nada en cola.
+        $this->postMeta($payload)->assertOk()->assertSeeText('Duplicate ignored');
+        Queue::assertNothingPushed();
+    }
+
     public function test_unknown_phone_number_is_logged_but_not_processed(): void
     {
         $this->postMeta($this->payload([$this->msg('text', ['text' => ['body' => 'Hola']])], phoneId: 'OTRO_NUMERO'))->assertOk();

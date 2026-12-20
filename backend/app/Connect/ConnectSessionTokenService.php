@@ -107,9 +107,11 @@ class ConnectSessionTokenService
 
     public static function defaultExpiry(): Carbon
     {
-        // 15 min — el usuario final tiene tiempo de sobra para terminar el popup,
-        // y si abandona no podemos reusar la sesión.
-        return now()->addMinutes(15);
+        // 60 min. El alta de WhatsApp Business puede pedir crear un portfolio y verificar
+        // el número por SMS o llamada, y eso pasó de 15 min en la prueba real (2026-12-20):
+        // Meta terminó el alta pero el /complete llegó con la sesión vencida (401).
+        // Sigue siendo de un solo uso.
+        return now()->addMinutes(60);
     }
 
     private function encode(array $payload): string

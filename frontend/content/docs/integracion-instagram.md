@@ -96,7 +96,7 @@ Respuesta `201`:
 }
 ```
 
-La sesión dura 15 minutos y sirve para **una** conexión: crea una nueva cada vez que el usuario pulse "Conectar".
+La sesión dura 60 minutos y sirve para **una** conexión: crea una nueva cada vez que el usuario pulse "Conectar".
 
 ## 3. Abrir la ventana de conexión (frontend)
 
@@ -867,7 +867,7 @@ Todos los errores tienen la misma forma:
 | Cancela dentro de Instagram | La ventana vuelve a las opciones; no te llega nada todavía. | Esperar. Si al final cierra, `onCancel`. |
 | Su cuenta es personal o falla Meta | La ventana explica el problema y ofrece "Probar de nuevo". | Esperar `onSuccess` u `onCancel`. |
 | El navegador bloquea la ventana emergente | La conexión sigue en la misma pestaña y vuelve a tu `return_url` con `sinapsa_status`. | Leer `sinapsa_status` y `sinapsa_channel_id` de la URL. |
-| La sesión venció (15 minutos) o ya se usó | La ventana dice "Este enlace ya no sirve". | Crear una sesión nueva en cada clic. |
+| La sesión venció (60 minutos) o ya se usó | La ventana dice "Este enlace ya no sirve". | Crear una sesión nueva en cada clic. |
 | Conecta otra vez la **misma** cuenta | Se reutiliza el **mismo** `channel_id`, vuelve a `connected` con token nuevo. | Nada especial. |
 | Conecta una cuenta **distinta** | Se crea otro canal con otro `channel_id`. | Si solo permites una por usuario, filtra por `end_user_id`. |
 

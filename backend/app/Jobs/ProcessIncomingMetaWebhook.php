@@ -15,19 +15,20 @@ use App\Events\MessageReceived;
 use App\Events\MessageStatusUpdated;
 use App\Models\Channel;
 use App\Models\Comment;
-use App\Models\UsageMeter;
-use App\Models\WaTemplate;
-use App\Webhooks\OutboundEventDispatcher;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Mention;
 use App\Models\Message;
 use App\Models\ReactionEvent;
+use App\Models\UsageMeter;
+use App\Models\WaTemplate;
 use App\Models\WebhookInboundLog;
+use App\Webhooks\OutboundEventDispatcher;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable as QueueableTrait;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -46,9 +47,10 @@ use Throwable;
  */
 class ProcessIncomingMetaWebhook implements ShouldQueue
 {
-    use QueueableTrait, Queueable;
+    use Queueable, QueueableTrait;
 
     public int $tries = 5;
+
     public int $backoff = 30; // segundos, exponencial: 30, 60, 120, 240, 480
 
     public function __construct(
@@ -77,6 +79,8 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
 
             // Fuera de la transacción: baja los archivos que WhatsApp manda solo por id (HTTP)
             $this->downloadedMedia = $this->downloadInboundMedia($channel, $adapter, $result->messages);
+            // Fuera de la transacción: el nombre y la foto que Instagram y Messenger no mandan (HTTP)
+            $this->profiles = $this->fetchContactProfiles($channel, $adapter, $result->messages);
 
             DB::transaction(function () use ($result, $channel) {
                 foreach ($result->messages as $msg) {
@@ -157,7 +161,7 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
     protected function ingestMention(Channel $channel, NormalizedMention $m, $adapter): void
     {
         $kind = $m->comment_id ? Mention::KIND_COMMENT : Mention::KIND_CAPTION;
-        $key = "{$kind}:{$m->media_id}:" . ($m->comment_id ?? '');
+        $key = "{$kind}:{$m->media_id}:".($m->comment_id ?? '');
         if (Mention::withoutGlobalScopes()->where('channel_id', $channel->id)->where('dedupe_key', $key)->exists()) {
             return;
         }
@@ -266,6 +270,40 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
 
     /** @var array<string, array{url: string, mime: ?string}> archivos bajados, por external_id del mensaje */
     protected array $downloadedMedia = [];
+
+    /** @var array<string, array{name: ?string, avatar_url: ?string}> perfil por external_id del contacto */
+    protected array $profiles = [];
+
+    /**
+     * Pide a Meta el perfil de quien escribe cuando aún no tenemos su nombre o su foto. Una vez al día por
+     * contacto como máximo: si Meta no lo da (permiso, privacidad), no se insiste en cada mensaje.
+     *
+     * @param  array<int, NormalizedMessage>  $messages
+     * @return array<string, array{name: ?string, avatar_url: ?string}>
+     */
+    protected function fetchContactProfiles(Channel $channel, $adapter, array $messages): array
+    {
+        if (! method_exists($adapter, 'contactProfile')) {
+            return [];
+        }
+        $out = [];
+        foreach ($messages as $msg) {
+            $id = $msg->contact->external_id;
+            if ($id === '' || isset($out[$id]) || $msg->direction !== MessageDirection::Inbound) {
+                continue;
+            }
+            $known = $this->findContact($channel, $msg->contact);
+            if ($known && $known->name && $known->avatar_url) {
+                continue;
+            }
+            if (! Cache::add("contact-profile:{$channel->id}:{$id}", true, now()->addDay())) {
+                continue;
+            }
+            $out[$id] = $adapter->contactProfile($channel, $id);
+        }
+
+        return $out;
+    }
 
     /**
      * WhatsApp manda la multimedia solo con su id: se baja antes de guardar el mensaje para que
@@ -471,12 +509,30 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
         app(OutboundEventDispatcher::class)->templateStatusUpdated($template);
     }
 
+    /**
+     * WhatsApp identifica por teléfono; Instagram y Messenger no lo dan, así que ahí va por su id en ese canal
+     * (si no, todos los que escriben sin teléfono terminarían siendo el mismo contacto).
+     */
+    protected function findContact(Channel $channel, NormalizedContact $c): ?Contact
+    {
+        $query = Contact::withoutGlobalScopes()->where('workspace_id', $channel->workspace_id);
+        if ($c->phone) {
+            return $query->where('phone', $c->phone)->first();
+        }
+        if ($c->external_id === '') {
+            return null;
+        }
+
+        return $query->where("identifiers->{$channel->type}", $c->external_id)->first();
+    }
+
     protected function upsertContact(Channel $channel, NormalizedContact $c): Contact
     {
-        $contact = Contact::withoutGlobalScopes()
-            ->where('workspace_id', $channel->workspace_id)
-            ->where('phone', $c->phone)
-            ->first();
+        $profile = $this->profiles[$c->external_id] ?? [];
+        $c->name ??= $profile['name'] ?? null;
+        $c->avatar_url ??= $profile['avatar_url'] ?? null;
+
+        $contact = $this->findContact($channel, $c);
 
         if (! $contact) {
             $contact = new Contact([
@@ -493,6 +549,9 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
             $patch = [];
             if ($c->name && $contact->name !== $c->name) {
                 $patch['name'] = $c->name;
+            }
+            if ($c->avatar_url && $contact->avatar_url !== $c->avatar_url) {
+                $patch['avatar_url'] = $c->avatar_url;
             }
             $identifiers = $contact->identifiers ?? [];
             if (($identifiers[$channel->type] ?? null) !== $c->external_id) {

@@ -119,7 +119,7 @@ El token de la página **no vence**. Deja de servir si el usuario quita el permi
 }
 ```
 
-Guarda `data.contact.id`: es a quién le respondes. Messenger no da el teléfono, y el nombre llega vacío (`null`), así que muéstralo como "Cliente de Messenger". La firma, los encabezados y los reintentos son iguales que en Instagram: mira la sección 5 de la [guía de Instagram](/docs/integracion-instagram).
+Guarda `data.contact.id`: es a quién le respondes. Messenger no da el teléfono. El nombre y la foto (`avatar_url`) los pide Sinapsa a Meta al primer mensaje; si Meta no los entrega llegan en `null`, así que muéstralo como "Cliente de Messenger". `avatar_url` es un enlace de Meta que vence: descárgalo si lo vas a guardar. La firma, los encabezados y los reintentos son iguales que en Instagram: mira la sección 5 de la [guía de Instagram](/docs/integracion-instagram).
 
 **Tipos que puedes recibir** (`data.message.type`)
 

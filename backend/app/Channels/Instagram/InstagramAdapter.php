@@ -12,6 +12,7 @@ use App\Channels\Support\MetaGraphClient;
 use App\Channels\Support\MetaSignatureVerifier;
 use App\Models\Channel;
 use App\Models\Message;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
 
 class InstagramAdapter implements ChannelAdapter
@@ -485,6 +486,34 @@ class InstagramAdapter implements ChannelAdapter
         return $this->failure($response);
     }
 
+    /**
+     * Nombre y foto de quien escribe por DM (Instagram no los manda en el webhook).
+     *
+     * @return array{name: ?string, avatar_url: ?string}
+     */
+    public function contactProfile(Channel $channel, string $senderId): array
+    {
+        $out = ['name' => null, 'avatar_url' => null];
+        $token = $channel->getAccessToken();
+        if (! $token || $senderId === '') {
+            return $out;
+        }
+
+        try {
+            $r = $this->graphFor($channel)->withAccessToken($token)->get("/{$senderId}", ['fields' => 'name,username,profile_pic']);
+            if ($r->successful()) {
+                $out['name'] = data_get($r->json(), 'name') ?: data_get($r->json(), 'username');
+                $out['avatar_url'] = data_get($r->json(), 'profile_pic');
+            } else {
+                Log::info('meta.instagram.contact_profile_failed', ['channel_id' => $channel->id, 'status' => $r->status(), 'error' => data_get($r->json(), 'error.message')]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('meta.instagram.contact_profile_failed', ['channel_id' => $channel->id, 'error' => $e->getMessage()]);
+        }
+
+        return $out;
+    }
+
     /** Inicio de sesión de Instagram → graph.instagram.com; con Facebook → graph.facebook.com */
     protected function graphFor(Channel $channel): MetaGraphClient
     {
@@ -493,13 +522,13 @@ class InstagramAdapter implements ChannelAdapter
             : $this->graph;
     }
 
-    protected function failure(\Illuminate\Http\Client\Response $response): SendResult
+    protected function failure(Response $response): SendResult
     {
         $err = $response->json();
         $errCode = (string) data_get($err, 'error.code', $response->status());
         $errSubcode = data_get($err, 'error.error_subcode');
         if ($errSubcode) {
-            $errCode .= '/' . $errSubcode;
+            $errCode .= '/'.$errSubcode;
         }
 
         return new SendResult(

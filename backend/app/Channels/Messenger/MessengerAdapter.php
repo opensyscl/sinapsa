@@ -91,6 +91,34 @@ class MessengerAdapter implements ChannelAdapter
         );
     }
 
+    /**
+     * Nombre y foto de quien le escribe a la página (Messenger no los manda en el webhook).
+     *
+     * @return array{name: ?string, avatar_url: ?string}
+     */
+    public function contactProfile(Channel $channel, string $psid): array
+    {
+        $out = ['name' => null, 'avatar_url' => null];
+        $token = $channel->getAccessToken();
+        if (! $token || $psid === '') {
+            return $out;
+        }
+
+        try {
+            $r = $this->graph->withAccessToken($token)->get("/{$psid}", ['fields' => 'first_name,last_name,profile_pic']);
+            if ($r->successful()) {
+                $out['name'] = trim(data_get($r->json(), 'first_name', '').' '.data_get($r->json(), 'last_name', '')) ?: null;
+                $out['avatar_url'] = data_get($r->json(), 'profile_pic');
+            } else {
+                Log::info('meta.messenger.contact_profile_failed', ['channel_id' => $channel->id, 'status' => $r->status(), 'error' => data_get($r->json(), 'error.message')]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('meta.messenger.contact_profile_failed', ['channel_id' => $channel->id, 'error' => $e->getMessage()]);
+        }
+
+        return $out;
+    }
+
     public function sendTyping(Channel $channel, Message $inbound): SendResult
     {
         $token = $channel->getAccessToken();

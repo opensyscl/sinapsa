@@ -157,7 +157,9 @@ class InstagramMentionsTest extends TestCase
         $this->assertSame($message->contact_id, $m->contact_id);
         $this->assertSame('https://cdn.test/story.mp4', $m->media_url);
         $this->assertCount(1, $this->deliveries());
-        Http::assertNothingSent();
+        // Sólo se pide el perfil de quien la mencionó; los detalles de la historia ya vienen en el webhook.
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/151?'));
     }
 
     public function test_api_lists_and_filters_mentions(): void

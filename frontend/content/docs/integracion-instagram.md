@@ -216,7 +216,7 @@ Cada mensaje directo nuevo llega a tu URL como `POST` con este cuerpo:
 }
 ```
 
-Guarda `data.contact.id`: es a quién le respondes.
+Guarda `data.contact.id`: es a quién le respondes. `name` y `avatar_url` los pide Sinapsa a Instagram al primer mensaje (si no hay nombre, va el usuario de Instagram); pueden llegar en `null` si Instagram no los entrega. `avatar_url` vence: descárgala si la vas a guardar.
 
 **Solo mensajes entrantes.** `message.received` es únicamente lo que escribe el contacto. Los mensajes que manda la propia cuenta, desde tu app, desde Instagram o desde otra herramienta conectada a esa cuenta (por ejemplo un bot), no te llegan como `message.received`. Los que mandas por Sinapsa te llegan como `message.sent`.
 

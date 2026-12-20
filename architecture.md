@@ -298,7 +298,7 @@ usage_meters (workspace_id, period_yyyy_mm, channel_type, category, count)
      business_management, whatsapp_business_management, whatsapp_business_messaging
    y config_id de Embedded Signup
 3. Usuario selecciona/crea Business Manager + WABA + número
-4. Meta callback → frontend recibe { code, phone_number_id, waba_id }
+4. Meta devuelve el `code` en el callback de `FB.login` y, aparte, manda un `postMessage` desde facebook.com con `{ type: "WA_EMBEDDED_SIGNUP", event: "FINISH" | "FINISH_ONLY_WABA" | "CANCEL" | "ERROR", data: { phone_number_id, waba_id } }`. La ventana de conexión escucha ese mensaje (no viene en `authResponse`) y espera hasta 5 s si llega después del callback. Con `FINISH_ONLY_WABA` (sin número) muestra el error y no llama al backend.
 5. POST /api/v1/channels/whatsapp/connect { code, phone_number_id, waba_id }
 6. Backend:
    a. Exchange code → user access token

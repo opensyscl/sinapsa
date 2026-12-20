@@ -73,6 +73,30 @@ function ConnectInner() {
   const [provider, setProvider] = useState<Provider | null>(null);
   const [account, setAccount] = useState<string | null>(null);
   const fbReady = useRef(false);
+  // Lo que la ventana de WhatsApp Business de Meta avisa por postMessage al terminar:
+  // el número y la cuenta elegidos (FINISH), solo la cuenta (FINISH_ONLY_WABA), o en qué paso se canceló o falló.
+  const waSession = useRef<{ event: string; phone_number_id?: string; waba_id?: string; error?: string } | null>(null);
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (!/^https:\/\/([a-z0-9-]+\.)*facebook\.com$/.test(e.origin)) return;
+      let msg: { type?: string; event?: string; data?: Record<string, string> };
+      try {
+        msg = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+      } catch {
+        return;
+      }
+      if (msg?.type !== "WA_EMBEDDED_SIGNUP") return;
+      waSession.current = {
+        event: msg.event ?? "",
+        phone_number_id: msg.data?.phone_number_id,
+        waba_id: msg.data?.waba_id,
+        error: msg.data?.error_message,
+      };
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
 
   useEffect(() => {
     if (!token) {
@@ -169,27 +193,38 @@ function ConnectInner() {
       return;
     }
 
+    waSession.current = null;
     window.FB.login(
       (response) => {
-        if (!response?.authResponse?.code) {
+        const code = response?.authResponse?.code;
+        if (!code) {
           setStep("idle");
           notifyAndClose({ type: "sinapsa:cancelled" }, info.session.return_url);
           return;
         }
-
-        // Meta también pasa phone_number_id y waba_id como sessionStorage
-        // o mediante el param `extras.sessionInfoVersion: 3`. En implementaciones
-        // reales se reciben via window.message del popup ES. Para la primera
-        // versión asumimos que el FB SDK los inyecta en authResponse.
-        const phoneNumberId = (response.authResponse as { phone_number_id?: string })?.phone_number_id ?? "";
-        const wabaId = (response.authResponse as { waba_id?: string })?.waba_id ?? "";
-
-        completeConnect({
-          channel_type: "whatsapp",
-          code: response.authResponse.code,
-          phone_number_id: phoneNumberId,
-          waba_id: wabaId,
-        });
+        // El aviso de Meta con el número suele llegar antes que este callback, pero no
+        // siempre: lo esperamos hasta 5 s.
+        void (async () => {
+          for (let i = 0; i < 25 && !waSession.current?.phone_number_id; i++) {
+            await new Promise((r) => setTimeout(r, 200));
+          }
+          const wa = waSession.current;
+          if (!wa?.phone_number_id || !wa.waba_id) {
+            setStep("idle");
+            setError(
+              wa?.event === "FINISH_ONLY_WABA"
+                ? "Falta agregar un número de teléfono a la cuenta de WhatsApp Business. Vuelve a intentarlo y elige o agrega un número."
+                : wa?.error ?? "Meta no nos dijo qué número elegiste. Vuelve a intentarlo.",
+            );
+            return;
+          }
+          completeConnect({
+            channel_type: "whatsapp",
+            code,
+            phone_number_id: wa.phone_number_id,
+            waba_id: wa.waba_id,
+          });
+        })();
       },
       {
         config_id: configId,

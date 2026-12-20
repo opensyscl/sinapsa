@@ -4,18 +4,20 @@ import {
   Facebook01Icon,
   GoogleIcon,
   InstagramIcon,
+  MessengerIcon,
   Tick02Icon,
   WhatsappBusinessIcon,
 } from "@hugeicons/core-free-icons";
 import styles from "./connect.module.css";
 
-export type Provider = "instagram" | "whatsapp" | "facebook" | "google";
+export type Provider = "instagram" | "whatsapp" | "facebook" | "messenger" | "google";
 export type Tone = Provider | "ok" | "bad" | "muted";
 
 const PROVIDER_ICON = {
   instagram: InstagramIcon,
   whatsapp: WhatsappBusinessIcon,
   facebook: Facebook01Icon,
+  messenger: MessengerIcon,
   google: GoogleIcon,
 };
 

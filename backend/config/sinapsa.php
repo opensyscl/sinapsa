@@ -19,6 +19,8 @@ return [
         'wa_embedded_signup_config_id' => env('META_WA_EMBEDDED_SIGNUP_CONFIG_ID'),
         // Config "API de Instagram (inicio de sesión unificado)" de Facebook Login para empresas
         'ig_embedded_signup_config_id' => env('META_IG_EMBEDDED_SIGNUP_CONFIG_ID'),
+        // Config de Facebook Login para empresas para Messenger (pages_messaging y compañía)
+        'messenger_config_id' => env('META_MESSENGER_CONFIG_ID'),
         'public_webhook_url' => env('META_PUBLIC_WEBHOOK_URL'),
     ],
 

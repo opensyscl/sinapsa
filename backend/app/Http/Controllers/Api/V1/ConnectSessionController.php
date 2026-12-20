@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Channels\Enums\ChannelType;
 use App\Channels\Instagram\Services\InstagramBusinessLoginService;
 use App\Channels\Instagram\Services\InstagramLoginService;
+use App\Channels\Messenger\Services\MessengerLoginService;
 use App\Channels\WhatsAppCloud\Services\MetaEmbeddedSignupService;
 use App\Connect\ConnectSessionTokenService;
 use App\Exceptions\ApiException;
@@ -118,6 +119,7 @@ class ConnectSessionController extends Controller
                 'graph_version' => config('sinapsa.meta.graph_version'),
                 'wa_embedded_signup_config_id' => config('sinapsa.meta.wa_embedded_signup_config_id'),
                 'ig_embedded_signup_config_id' => config('sinapsa.meta.ig_embedded_signup_config_id'),
+                'messenger_config_id' => config('sinapsa.meta.messenger_config_id'),
             ],
             'google' => [
                 'enabled' => $google->isConfigured(),
@@ -137,6 +139,7 @@ class ConnectSessionController extends Controller
         string $token,
         MetaEmbeddedSignupService $service,
         InstagramLoginService $instagram,
+        MessengerLoginService $messenger,
     ): JsonResponse
     {
         $session = $this->resolveSession($token);
@@ -162,24 +165,18 @@ class ConnectSessionController extends Controller
         }
 
         try {
-            // Messenger por botón se añade en una iteración posterior.
-            if ($data['channel_type'] === ChannelType::Messenger->value) {
-                throw ApiException::invalidRequest(
-                    'channel_type_not_implemented',
-                    "Embedded Signup for [{$data['channel_type']}] is not implemented yet.",
-                    'channel_type',
-                );
-            }
-
-            $channels = $data['channel_type'] === ChannelType::Instagram->value
-                ? $instagram->connect($session->workspace_id, $data['code'] ?? null, $data['access_token'] ?? null)
-                : [$service->connect(
+            $channels = match ($data['channel_type']) {
+                ChannelType::Instagram->value => $instagram->connect($session->workspace_id, $data['code'] ?? null, $data['access_token'] ?? null),
+                // Una por cada página que eligió; la sesión apunta a la primera
+                ChannelType::Messenger->value => $messenger->connect($session->workspace_id, $data['code'] ?? null, $data['access_token'] ?? null),
+                default => [$service->connect(
                     workspaceId: $session->workspace_id,
                     code: $data['code'],
                     phoneNumberId: $data['phone_number_id'],
                     wabaId: $data['waba_id'],
                     displayName: $data['display_name'] ?? null,
-                )];
+                )],
+            };
 
             foreach ($channels as $connected) {
                 $connected->forceFill([
@@ -187,7 +184,7 @@ class ConnectSessionController extends Controller
                     'client_metadata' => $session->client_metadata,
                 ])->save();
             }
-            // Si el cliente compartió varios perfiles de Instagram, la sesión apunta al primero.
+            // Si el cliente compartió varios perfiles de Instagram o varias páginas, la sesión apunta al primero.
             $channel = $channels[0];
 
             // WhatsApp Business: trae las plantillas que ya tenía la cuenta (async, no bloquea)

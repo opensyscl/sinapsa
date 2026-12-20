@@ -23,6 +23,7 @@ type SessionInfo = {
     graph_version: string;
     wa_embedded_signup_config_id: string;
     ig_embedded_signup_config_id: string | null;
+    messenger_config_id?: string | null;
   };
   google: {
     enabled: boolean;
@@ -32,8 +33,8 @@ type SessionInfo = {
   };
 };
 
-// Tipos de Meta que ya se conectan por botón (Messenger llega después)
-type MetaKind = "whatsapp" | "instagram";
+// Tipos de Meta que se conectan con el popup de Facebook (FB.login con config_id)
+type MetaKind = "whatsapp" | "instagram" | "messenger";
 
 // Tiempo para que se vea el "conectado" antes de cerrar la ventana
 const CLOSE_DELAY = 1400;
@@ -45,7 +46,11 @@ const accountFromLabel = (label: unknown) => {
 };
 
 const metaConfigId = (info: SessionInfo, kind: MetaKind) =>
-  kind === "instagram" ? info.meta.ig_embedded_signup_config_id : info.meta.wa_embedded_signup_config_id;
+  ({
+    instagram: info.meta.ig_embedded_signup_config_id,
+    whatsapp: info.meta.wa_embedded_signup_config_id,
+    messenger: info.meta.messenger_config_id ?? null,
+  })[kind];
 
 declare global {
   interface Window {
@@ -171,13 +176,14 @@ function ConnectInner() {
       setError("No se pudo abrir la ventana de Meta. Recarga la página e inténtalo de nuevo.");
       return;
     }
-    setProvider(kind === "instagram" ? "facebook" : "whatsapp");
+    setProvider(({ instagram: "facebook", whatsapp: "whatsapp", messenger: "messenger" } as const)[kind]);
     setStep("popping");
 
-    if (kind === "instagram") {
+    if (kind === "instagram" || kind === "messenger") {
       // Inicio de sesión con Facebook para empresas con token de usuario. Pedimos el token
       // (no un code): el code del JS SDK falla en el exchange por redirect_uri. El backend
-      // lo valida con debug_token, lo alarga y saca el Instagram de las páginas compartidas.
+      // lo valida con debug_token, lo alarga y saca de las páginas compartidas el Instagram
+      // o, en Messenger, las páginas mismas.
       window.FB.login(
         (response) => {
           const accessToken = response?.authResponse?.accessToken;
@@ -186,7 +192,7 @@ function ConnectInner() {
             notifyAndClose({ type: "sinapsa:cancelled" }, info.session.return_url);
             return;
           }
-          completeConnect({ channel_type: "instagram", access_token: accessToken });
+          completeConnect({ channel_type: kind, access_token: accessToken });
         },
         { config_id: configId },
       );
@@ -367,7 +373,7 @@ function ConnectInner() {
   const cancel = () => notifyAndClose({ type: "sinapsa:cancelled" }, returnUrl);
 
   const allowed = info.session.allowed_channel_types;
-  const metaKinds = (["whatsapp", "instagram"] as const).filter((k) => allowed.includes(k));
+  const metaKinds = (["whatsapp", "instagram", "messenger"] as const).filter((k) => allowed.includes(k));
   const metaReady = (kind: MetaKind) => !!info.meta.app_id && !!metaConfigId(info, kind);
   const wantsGoogle = allowed.includes("google_calendar");
   const igLogin = metaKinds.includes("instagram") && !!info.instagram_login?.enabled;
@@ -376,10 +382,14 @@ function ConnectInner() {
   const options: { provider: Provider; label: string; onClick: () => void; ready: boolean }[] = [];
   if (igLogin) options.push({ provider: "instagram", label: "Continuar con Instagram", onClick: launchInstagramLogin, ready: true });
   for (const kind of metaKinds) {
+    const onClick = () => launchEmbeddedSignup(kind);
+    const ready = metaReady(kind);
     options.push(
       kind === "instagram"
-        ? { provider: "facebook", label: igLogin ? "Continuar con Facebook" : "Continuar con Instagram", onClick: () => launchEmbeddedSignup(kind), ready: metaReady(kind) }
-        : { provider: "whatsapp", label: "Continuar con WhatsApp Business", onClick: () => launchEmbeddedSignup(kind), ready: metaReady(kind) },
+        ? { provider: "facebook", label: igLogin ? "Continuar con Facebook" : "Continuar con Instagram", onClick, ready }
+        : kind === "messenger"
+          ? { provider: "messenger", label: "Continuar con Messenger", onClick, ready }
+          : { provider: "whatsapp", label: "Continuar con WhatsApp Business", onClick, ready },
     );
   }
   if (wantsGoogle) options.push({ provider: "google", label: "Continuar con Google", onClick: launchGoogle, ready: info.google.enabled });
@@ -388,6 +398,7 @@ function ConnectInner() {
   const what: Record<Provider, { name: string; can: string }> = {
     instagram: { name: "Instagram", can: `${app} va a poder leer y responder tus mensajes directos. Nunca ve tu contraseña ni publica por ti.` },
     facebook: { name: "Instagram", can: `Elige la página que tiene tu Instagram unido. ${app} va a poder leer y responder sus mensajes.` },
+    messenger: { name: "Messenger", can: `Elige tu página de Facebook. ${app} va a poder leer y responder sus mensajes de Messenger.` },
     whatsapp: { name: "WhatsApp Business", can: `${app} va a poder enviar y recibir mensajes con tu número de WhatsApp Business.` },
     google: { name: "Google Calendar", can: `${app} va a poder ver tu disponibilidad y gestionar eventos de tu calendario.` },
   };

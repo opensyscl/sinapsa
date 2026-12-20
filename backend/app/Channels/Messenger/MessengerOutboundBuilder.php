@@ -36,7 +36,8 @@ class MessengerOutboundBuilder
             MessageType::Image, MessageType::Video, MessageType::Audio, MessageType::Document => $base + [
                 'message' => [
                     'attachment' => [
-                        'type' => $msg->type->value,
+                        // Messenger llama `file` a los documentos
+                        'type' => $msg->type === MessageType::Document ? 'file' : $msg->type->value,
                         'payload' => array_filter([
                             'url' => $msg->media?->url,
                             'is_reusable' => true,

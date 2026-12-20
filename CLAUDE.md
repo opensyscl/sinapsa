@@ -100,11 +100,13 @@ En producción: app.sinapsahq.com (panel), api.sinapsahq.com, playground.sinapsa
 - Instagram: DMs (recibir y responder texto, imagen y video), comentarios (responder, por privado, ocultar, borrar), publicaciones, métricas, reacciones a mensajes, me gusta de publicaciones (sondeo cada 10 min) y menciones en historias, audio y respuestas rápidas (botones) en DMs de Instagram y Messenger, publicar por API (imagen, carrusel, reel, historia; falta probar en producción).
 - WhatsApp Business: conexión por Embedded Signup y recibir mensajes probados en producción con un número chileno. "Escribiendo…" por API (`POST /v1/messages/{id}/typing`) en WhatsApp, Instagram y Messenger; el playground lo pide al escribir la respuesta. Fotos, audios y documentos entrantes de WhatsApp se bajan y se guardan en `storage/app/public/media`. Plantillas por API pública (`/v1/channels/{id}/templates`, scopes `templates:read|write`).
 - Panel rediseñado con el estilo de ui.hanami (plantilla Backroom): menú, barra con migas, hoja, cards, pestañas; Button, Input y Dialog sobre ui.hanami (ver frontend/AGENTS.md).
-- Guías para integradores: `frontend/content/docs/integracion-instagram.md` e `integracion-whatsapp-business.md` (se ven en /docs del panel).
+- Guías para integradores: `frontend/content/docs/integracion-instagram.md`, `integracion-whatsapp-business.md` e `integracion-messenger.md` (se ven en /docs del panel).
+- Messenger: conexión de páginas con la ventana `/connect` (`MessengerLoginService`), documentos salen como `file`. Falta probar en producción.
 
 **Pendiente:**
 - Menciones en pie de foto y en comentario: Meta no las avisa con la app en modo desarrollo (probado 2026-12-14). Volver a probar después de la revisión de Meta; sin scraping.
-- WhatsApp Business: confirmar si el token de Embedded Signup vence (hoy se guarda a 60 días y nadie lo renueva); probar plantillas, botones y archivos en producción; los archivos guardados no se borran nunca; guía de Messenger.
+- WhatsApp Business: confirmar si el token de Embedded Signup vence (hoy se guarda a 60 días y nadie lo renueva); probar plantillas, botones y archivos en producción; los archivos guardados no se borran nunca.
+- Messenger: crear en Meta la config de Facebook Login para empresas y poner `META_MESSENGER_CONFIG_ID` en producción; probar con una página real; el nombre del contacto llega vacío (pedir el perfil); los postbacks no se procesan.
 - Instagram: probar publicar contenido en producción (@elephant tiene que reconectar para dar el permiso), desconectar por API.
 - Revisión de Meta (App Review). Antes de publicar la app, apagar `INSTAGRAM_COMMENTS_ENABLED` e `INSTAGRAM_INSIGHTS_ENABLED` si no se aprueban esos permisos.
 - Decisiones abiertas: borrar el mensaje del bot de CamJ guardado como entrante, renombrar el workspace "Jos" a "Web X", error 500 con token vacío sin `Accept: application/json`, marcar comentario como borrado cuando Instagram dice que no existe.

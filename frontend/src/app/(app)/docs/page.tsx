@@ -12,6 +12,13 @@ const DOCS = [
     minutes: 12,
   },
   {
+    slug: "integracion-messenger",
+    title: "Integrar Messenger en tu app",
+    description:
+      "Conecta las páginas de Facebook de tus usuarios, recibe sus mensajes de Messenger por webhook y respóndelos por API, con botones de respuesta rápida.",
+    minutes: 9,
+  },
+  {
     slug: "integracion-whatsapp-business",
     title: "Integrar WhatsApp Business en tu app",
     description:

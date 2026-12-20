@@ -36,6 +36,7 @@
 }
 .modal[data-tone="whatsapp"] { --c1: #25d366; --c2: #34d399; --c3: #128c7e; }
 .modal[data-tone="facebook"] { --c1: #0866ff; --c2: #38bdf8; --c3: #4f46e5; }
+.modal[data-tone="messenger"] { --c1: #0a7cff; --c2: #a033ff; --c3: #ff5c87; }
 .modal[data-tone="google"] { --c1: #4285f4; --c2: #fbbc05; --c3: #34a853; }
 .modal[data-tone="ok"] { --c1: #22c55e; --c2: #2dd4bf; --c3: #a3e635; }
 .modal[data-tone="bad"] { --c1: #ef4444; --c2: #f97316; --c3: #e11d48; }
@@ -100,6 +101,7 @@
 .instagram { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
 .whatsapp { background: #25d366; }
 .facebook { background: #0866ff; }
+.messenger { background: #0a7cff; }
 .google { background: #fff; color: #18181b; }
 .avatar { border-radius: 50%; background: linear-gradient(160deg, #2c2c31, #18181b); font-size: 28px; }
 .check {

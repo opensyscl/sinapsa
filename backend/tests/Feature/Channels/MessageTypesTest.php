@@ -187,6 +187,20 @@ class MessageTypesTest extends TestCase
             && data_get($r->data(), 'message.attachment.type') === 'audio');
     }
 
+    public function test_messenger_documents_go_as_file(): void
+    {
+        Http::fake(['*' => Http::response(['message_id' => 'mid.1'])]);
+        $fb = $this->outbound($this->makeChannel('messenger', 'page-1'), 'document', ['media_url' => 'https://cdn.test/catalogo.pdf']);
+
+        app()->call([new SendOutboundMessage($fb->id), 'handle']);
+
+        $this->assertSame(Message::STATUS_SENT, $fb->refresh()->status);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/page-1/messages')
+            && data_get($r->data(), 'message.attachment.type') === 'file'
+            && data_get($r->data(), 'message.attachment.payload.url') === 'https://cdn.test/catalogo.pdf'
+            && data_get($r->data(), 'recipient.id') === '251');
+    }
+
     public function test_job_sends_quick_replies_to_instagram_and_messenger(): void
     {
         Http::fake(['*' => Http::response(['message_id' => 'mid.2'])]);

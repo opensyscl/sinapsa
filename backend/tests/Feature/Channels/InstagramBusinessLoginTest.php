@@ -277,4 +277,27 @@ class InstagramBusinessLoginTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($noScope)->getJson('/api/v1/channels')->assertForbidden();
     }
+
+    public function test_reconnecting_from_the_panel_keeps_the_end_user_of_the_account(): void
+    {
+        $this->fakeInstagram();
+        [$workspace, $session, $jwt] = $this->connectSession();
+        $this->get('/api/oauth/instagram/callback?code=abc&state=' . $jwt);
+
+        // El panel abre la ventana sin usuario final
+        $panel = ConnectSession::create([
+            'workspace_id' => $workspace->id,
+            'jti' => ConnectSessionTokenService::newJti(),
+            'allowed_channel_types' => ['instagram'],
+            'status' => ConnectSession::STATUS_PENDING,
+            'expires_at' => now()->addMinutes(15),
+        ]);
+        $panelJwt = app(ConnectSessionTokenService::class)->issue($panel);
+        $this->get('/api/oauth/instagram/callback?code=def&state=' . $panelJwt)->assertRedirect();
+
+        $channels = Channel::withoutGlobalScopes()->where('external_id', '17841400000000001')->get();
+        $this->assertCount(1, $channels);
+        $this->assertSame('u-123', $channels[0]->end_user_id);
+        $this->assertSame(ConnectSession::STATUS_COMPLETED, $panel->refresh()->status);
+    }
 }

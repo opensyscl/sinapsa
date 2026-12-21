@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/Badge";
 import {
   useChannels,
   useDisconnectChannel,
+  useConnectWindow,
   useChannelHealthCheck,
   useSyncTemplates,
   type Channel,
@@ -276,6 +277,7 @@ export default function ChannelsPage() {
 
 function ChannelsView() {
   const [open, setOpen] = useState(false);
+  const connectWindow = useConnectWindow();
   const channels = useChannels();
   const integrations = useIntegrations();
   const [endUser, setEndUser] = useState<string>(ALL);
@@ -334,10 +336,23 @@ function ChannelsView() {
             : `${(channels.data?.length ?? 0) + (integrations.data?.length ?? 0)} cuentas conectadas por tus usuarios: WhatsApp Business, Instagram, Messenger y Google Calendar.`
         }
         actions={
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <HugeiconsIcon icon={PlusSignIcon} size={14} />
-            Conectar canal
-          </Button>
+          <>
+            <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+              Con token
+            </Button>
+            <Button
+              size="sm"
+              disabled={connectWindow.pending}
+              onClick={() =>
+                connectWindow
+                  .open(["instagram", "whatsapp", "messenger", "google_calendar"])
+                  .catch(() => toast.error("No se pudo abrir la ventana de conexión"))
+              }
+            >
+              <HugeiconsIcon icon={PlusSignIcon} size={14} />
+              {connectWindow.pending ? "Conectando…" : "Conectar cuenta"}
+            </Button>
+          </>
         }
       />
 

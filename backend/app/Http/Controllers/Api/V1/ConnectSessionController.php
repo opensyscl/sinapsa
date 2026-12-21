@@ -178,11 +178,14 @@ class ConnectSessionController extends Controller
                 )],
             };
 
-            foreach ($channels as $connected) {
-                $connected->forceFill([
-                    'end_user_id' => $session->end_user_id,
-                    'client_metadata' => $session->client_metadata,
-                ])->save();
+            // Desde el panel la sesión no trae usuario final: reconectar no le quita el suyo a la cuenta
+            if ($session->end_user_id !== null || $session->client_metadata !== null) {
+                foreach ($channels as $connected) {
+                    $connected->forceFill([
+                        'end_user_id' => $session->end_user_id,
+                        'client_metadata' => $session->client_metadata,
+                    ])->save();
+                }
             }
             // Si el cliente compartió varios perfiles de Instagram o varias páginas, la sesión apunta al primero.
             $channel = $channels[0];

@@ -158,7 +158,11 @@ class InstagramBusinessLoginService
                 'type' => ChannelType::Instagram->value,
                 'external_id' => $igId,
             ],
-            [
+            // Desde el panel la sesión no trae usuario final: reconectar no le quita el suyo a la cuenta
+            array_merge($session->end_user_id !== null || $session->client_metadata !== null ? [
+                'end_user_id' => $session->end_user_id,
+                'client_metadata' => $session->client_metadata,
+            ] : [], [
                 'display_name' => $username ? "Instagram @{$username}" : "Instagram {$igId}",
                 'meta_business_id' => null,
                 'status' => Channel::STATUS_CONNECTED,
@@ -167,8 +171,6 @@ class InstagramBusinessLoginService
                 'last_health_check_at' => now(),
                 'last_error_code' => null,
                 'last_error_message' => null,
-                'end_user_id' => $session->end_user_id,
-                'client_metadata' => $session->client_metadata,
                 'config' => [
                     'connected_via' => self::CONNECTED_VIA,
                     'connected_at' => now()->toIso8601String(),
@@ -180,7 +182,7 @@ class InstagramBusinessLoginService
                     'insights_enabled' => $hasInsights,
                     'publish_enabled' => $hasPublish,
                 ],
-            ],
+            ]),
         );
         $channel->setAccessToken($token);
         $channel->save();

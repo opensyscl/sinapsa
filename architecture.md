@@ -503,6 +503,8 @@ GET    /api/v1/workspaces/current
 - **Publicar:** foto, carrusel, reel o historia. El archivo se sube con `POST /api/v1/uploads` (solo sesión del panel; JPEG, MP4 o MOV hasta 50 MB; queda en `storage/app/public/uploads/{workspace_id}` y devuelve la URL pública que Instagram baja) y se publica con `POST /api/v1/channels/{id}/publications`. La lista pregunta cada 3 s mientras haya alguna en cola.
 - Las rutas de mensajes, plantillas, comentarios, reacciones, menciones y publicaciones aceptan `sk_` o la sesión del panel (`auth:api-token,sanctum`); el usuario del panel no necesita scopes.
 - Límite de subida de PHP en `backend/public/.user.ini` (50 MB).
+- "Conectar cuenta" (aquí y en Conexiones) crea una sesión con `POST /api/v1/connect-sessions` y abre `/connect` en una ventana; al cerrarse recarga las cuentas. "Con token" queda para conectar pegando tokens a mano. "Desconectar" usa `POST /api/v1/channels/{id}/disconnect`.
+- Una sesión del panel no trae `end_user_id` ni `client_metadata`: al reconectar una cuenta que ya existe se conservan los que tenía (los puso el cliente con el SDK).
 - Si la cuenta no dio el permiso (`config.comments_enabled`, `insights_enabled`, `publish_enabled`), la pestaña pide reconectar.
 - Es también donde se graban los videos de App Review (`frontend/content/docs/app-review-instagram.md`, en /docs/app-review-instagram).
 

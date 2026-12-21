@@ -29,9 +29,9 @@ El borrador también tiene permisos de WhatsApp Business y Messenger; Meta revis
 
 - Pantalla completa a 1080p, sin cortes ni música. Entre 1 y 3 minutos.
 - Interfaz del navegador y de Instagram en inglés, o subtítulos en inglés que digan qué pasa en cada paso.
-- Todos empiezan igual: en Conexiones, botón "Conectar Instagram", la ventana de Instagram con la pantalla de permisos a la vista (que se lea el permiso del video) y "Permitir".
+- Todos empiezan igual: en la sección Instagram (o en Conexiones), botón "Conectar cuenta", que abre la ventana de conexión de Sinapsa; ahí "Instagram", la ventana de Instagram con la pantalla de permisos a la vista (que se lea el permiso del video) y "Permitir".
 - Mostrar el resultado en los dos lados: en el panel y en la app de Instagram (celular espejado o instagram.com).
-- Al final, la cuenta conectada en Conexiones.
+- Al final, la cuenta conectada. Para volver a grabar, "Desconectar" arriba a la derecha en la sección Instagram y conectar de nuevo.
 
 ## 1. instagram_business_basic
 

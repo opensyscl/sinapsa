@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -204,4 +205,49 @@ export function useChannelHealthCheck() {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: channelKeys.all }),
   });
+}
+
+export type ConnectType = "whatsapp" | "instagram" | "messenger" | "google_calendar";
+
+/**
+ * Abre la ventana de conexión de Sinapsa (/connect, la misma que usan los clientes con el SDK)
+ * para conectar una cuenta al espacio de trabajo con el inicio de sesión de Meta o Google.
+ * Termina cuando el usuario cierra la ventana o la ventana se cierra sola al conectar.
+ */
+export function useConnectWindow() {
+  const qc = useQueryClient();
+  const [pending, setPending] = useState(false);
+
+  const open = async (types: ConnectType[]) => {
+    // Se abre en el mismo click para que el navegador no bloquee la ventana
+    const popup = window.open("", "sinapsa-connect", "width=560,height=760");
+    setPending(true);
+    try {
+      const { data } = await api.post<{ hosted_url: string }>("/api/v1/connect-sessions", {
+        allowed_channel_types: types,
+      });
+      if (!popup || popup.closed) {
+        window.location.href = data.hosted_url;
+        return;
+      }
+      popup.location.href = data.hosted_url;
+      await new Promise<void>((resolve) => {
+        const timer = setInterval(() => {
+          if (popup.closed) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, 700);
+      });
+    } catch (e) {
+      popup?.close();
+      throw e;
+    } finally {
+      setPending(false);
+      qc.invalidateQueries({ queryKey: channelKeys.all });
+      qc.invalidateQueries({ queryKey: ["integrations"] });
+    }
+  };
+
+  return { open, pending };
 }

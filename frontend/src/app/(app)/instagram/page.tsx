@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Analytics01Icon,
+  Cancel01Icon,
   Comment01Icon,
+  PlusSignIcon,
   Delete02Icon,
   Image01Icon,
   LinkSquare02Icon,
@@ -21,7 +23,7 @@ import { Button, buttonVariants } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
-import { useChannels, type Channel } from "@/lib/queries/channels";
+import { useChannels, useConnectWindow, useDisconnectChannel, type Channel } from "@/lib/queries/channels";
 import {
   apiErrorMessage,
   uploadFile,
@@ -533,6 +535,11 @@ export default function InstagramPage() {
   const [accountId, setAccountId] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("posts");
   const channel = accounts.find((c) => c.id === accountId) ?? accounts[0];
+  const connect = useConnectWindow();
+  const disconnect = useDisconnectChannel();
+
+  const openConnect = () =>
+    connect.open(["instagram"]).catch((e) => toast.error(apiErrorMessage(e, "No se pudo abrir la ventana de conexión")));
 
   return (
     <Page>
@@ -540,26 +547,45 @@ export default function InstagramPage() {
         title="Instagram"
         subtitle={channel ? channel.display_name : "Comentarios, métricas y publicaciones de tus cuentas"}
         actions={
-          accounts.length > 1 && (
-            <Segmented
-              value={String(channel?.id)}
-              onChange={(v) => setAccountId(Number(v))}
-              options={accounts.map((c) => ({ value: String(c.id), label: c.display_name }))}
-            />
-          )
+          <>
+            {accounts.length > 1 && (
+              <Segmented
+                value={String(channel?.id)}
+                onChange={(v) => setAccountId(Number(v))}
+                options={accounts.map((c) => ({ value: String(c.id), label: c.display_name }))}
+              />
+            )}
+            {channel && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={disconnect.isPending}
+                onClick={() => {
+                  if (!confirm(`¿Desconectar ${channel.display_name}? Dejas de recibir sus mensajes y comentarios hasta que la vuelvas a conectar.`)) return;
+                  disconnect.mutate(channel.id, {
+                    onSuccess: () => {
+                      toast.success("Cuenta desconectada");
+                      setAccountId(null);
+                    },
+                    onError: (e) => toast.error(apiErrorMessage(e, "No se pudo desconectar")),
+                  });
+                }}
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={14} />
+                Desconectar
+              </Button>
+            )}
+            <Button size="sm" onClick={openConnect} disabled={connect.pending}>
+              <HugeiconsIcon icon={PlusSignIcon} size={14} />
+              {connect.pending ? "Conectando…" : "Conectar cuenta"}
+            </Button>
+          </>
         }
       />
 
       {channels.isLoading && <Empty>Cargando…</Empty>}
       {channels.isError && <Empty>No se pudieron cargar las cuentas. Recarga la página.</Empty>}
-      {channels.data && !channel && (
-        <Empty>
-          No hay ninguna cuenta de Instagram conectada.{" "}
-          <Link href="/canales" className="text-foreground underline underline-offset-2">
-            Conectar una
-          </Link>
-        </Empty>
-      )}
+      {channels.data && !channel && <Empty>No hay ninguna cuenta de Instagram conectada. Conéctala con el botón de arriba.</Empty>}
 
       {channel && (
         <>

@@ -113,3 +113,5 @@ En producción: app.sinapsahq.com (panel), api.sinapsahq.com, playground.sinapsa
 - Decisiones abiertas: borrar el mensaje del bot de CamJ guardado como entrante, renombrar el workspace "Jos" a "Web X", error 500 con token vacío sin `Accept: application/json`, marcar comentario como borrado cuando Instagram dice que no existe.
 
 Para el diseño completo y las fases ver [architecture.md](architecture.md) sección 20.
+
+**Hoja de ruta viva** (fases, estado y métricas objetivo): `frontend/content/docs/roadmap.md`, en /docs/roadmap del panel. Se actualiza al cerrar cada tarea.

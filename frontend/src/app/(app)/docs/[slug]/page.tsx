@@ -25,6 +25,10 @@ const DOC_INDEX: Record<string, { file: string; title: string }> = {
     file: "app-review-instagram.md",
     title: "App Review de Instagram: permisos y videos",
   },
+  roadmap: {
+    file: "roadmap.md",
+    title: "Hoja de ruta",
+  },
   "meta-setup": {
     file: "META_SETUP.md",
     title: "Manual Meta para Sinapsa",

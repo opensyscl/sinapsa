@@ -735,6 +735,8 @@ Solo super-admin (sin workspace_id):
 
 ## 20. Roadmap por fases (asumiendo 1 BE + 1 FE + PM)
 
+> Este roadmap es el plan original. El estado real y las fases siguientes están en `frontend/content/docs/roadmap.md` (/docs/roadmap en el panel).
+
 ### Fase 0 — Setup (1 sem)
 - Crear `/home/jos/josbert.dev/one-rrss/` con estructura espejo de rsv.
 - `composer create-project laravel/laravel backend "13.*"`.

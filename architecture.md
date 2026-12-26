@@ -579,6 +579,8 @@ Publicar: body `{ type: image|carousel|reel|story, media: [{type: image|video, u
 Guía para integradores: `frontend/content/docs/integracion-instagram.md` (secciones 7 a 11 y todos los casos en la 13).
 
 ### Conversaciones / contactos
+
+> La respuesta sale hacia `conversations.contact_id`. Si llega un mensaje y el chat apunta a otro contacto (chats anteriores al 2026-12-20), se corrige al que escribe.
 ```
 GET    /api/v1/conversations?status=open&assigned_to=u_xx
 PATCH  /api/v1/conversations/{id}        { status, assigned_to_user_id }

@@ -574,6 +574,12 @@ class ProcessIncomingMetaWebhook implements ShouldQueue
             ->first();
 
         if ($conv) {
+            // Chats de cuando todos los que escribían sin teléfono compartían contacto: la respuesta
+            // sale hacia el contacto del chat, así que tiene que ser quien escribe.
+            if ($conv->contact_id !== $contact->id && $msg->external_thread_id === $msg->contact->external_id) {
+                $conv->forceFill(['contact_id' => $contact->id])->save();
+            }
+
             return $conv;
         }
 

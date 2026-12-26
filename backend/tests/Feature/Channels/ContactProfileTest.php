@@ -3,9 +3,12 @@
 namespace Tests\Feature\Channels;
 
 use App\Jobs\ProcessIncomingMetaWebhook;
+use App\Jobs\SendOutboundMessage;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\User;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Models\WebhookInboundLog;
@@ -119,6 +122,33 @@ class ContactProfileTest extends TestCase
 
         $this->assertSame(['Ana', 'Beto'], Contact::withoutGlobalScopes()->orderBy('id')->pluck('name')->all());
         $this->assertSame(2, Conversation::withoutGlobalScopes()->distinct('contact_id')->count('contact_id'));
+    }
+
+    public function test_a_chat_pointing_to_another_person_is_fixed_when_its_owner_writes_and_the_reply_goes_to_them(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::createFromTimestamp(1797187720)); // dentro de las 24 h del mensaje
+        Http::fake(['*' => Http::response(['name' => 'X', 'message_id' => 'mid.out'])]);
+        $channel = $this->channel('instagram', '178');
+        $this->receive($channel, '151', 'Hola');
+        $this->receive($channel, '152', 'Buenas');
+        $ana = Contact::withoutGlobalScopes()->where('identifiers->instagram', '151')->sole();
+        $beto = Contact::withoutGlobalScopes()->where('identifiers->instagram', '152')->sole();
+        $chat = Conversation::withoutGlobalScopes()->where('external_thread_id', '152')->sole();
+        $chat->forceFill(['contact_id' => $ana->id])->save();
+
+        $this->receive($channel, '152', '¿Tienen talla M?');
+
+        $this->assertSame($beto->id, $chat->refresh()->contact_id);
+        $this->assertSame($ana->id, Conversation::withoutGlobalScopes()->where('external_thread_id', '151')->sole()->contact_id);
+
+        $this->actingAs(User::factory()->create(['workspace_id' => $this->workspace->id]), 'sanctum');
+        $this->postJson("/api/v1/conversations/{$chat->id}/messages", ['type' => 'text', 'body' => 'Sí'])->assertSuccessful();
+        $reply = Message::withoutGlobalScopes()->where('direction', 'outbound')->sole();
+        app()->call([new SendOutboundMessage($reply->id), 'handle']);
+
+        Http::assertSent(fn ($r) => data_get($r->data(), 'recipient.id') === '152');
+        Http::assertNotSent(fn ($r) => data_get($r->data(), 'recipient.id') === '151');
+        $this->assertSame('sent', $reply->refresh()->status);
     }
 
     public function test_if_meta_does_not_give_the_profile_it_does_not_ask_on_every_message(): void

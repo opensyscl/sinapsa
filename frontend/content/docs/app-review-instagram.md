@@ -46,8 +46,8 @@ Texto para Meta: "Sinapsa connects a business's Instagram account to their own s
 1. Inicio común.
 2. Desde otra cuenta, en el celular, mandar un DM a la cuenta conectada.
 3. El mensaje aparece en la Bandeja.
-4. Responder desde la Bandeja con texto y después con una imagen.
-5. Mostrar en el celular que llegaron las dos respuestas.
+4. Responder desde la Bandeja con texto (la Bandeja todavía no manda imágenes).
+5. Mostrar en el celular que llegó la respuesta.
 
 Texto para Meta: "Businesses read and reply to Instagram Direct messages from their customers inside their own CRM through Sinapsa. Messages are only sent as replies within the 24-hour window."
 

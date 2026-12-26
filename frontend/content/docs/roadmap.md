@@ -45,7 +45,8 @@ Fechas: 2026-12-20 → 2027-01-31
 - [x] Sección Instagram en el panel para grabar los videos (comentarios, métricas, publicar)
 - [x] Guion de los 5 videos de Instagram y tabla de permisos (/docs/app-review-instagram)
 - [x] Video 1: instagram_business_basic
-- [ ] Videos 2 a 5: mensajes, comentarios, métricas y publicar
+- [x] Video 2: instagram_business_manage_messages
+- [ ] Videos 3 a 5: comentarios, métricas y publicar
 - [ ] Verificación de empresa en el Business Manager (bloquea toda revisión)
 - [ ] Enviar los permisos de Instagram a revisión (sacar del borrador los de WhatsApp y Messenger)
 - [ ] Videos y envío de WhatsApp Business (`whatsapp_business_messaging`, `whatsapp_business_management`, `business_management`)
